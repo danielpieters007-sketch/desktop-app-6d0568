@@ -1,0 +1,2267 @@
+<!DOCTYPE html>
+<html lang="af"><head><meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>De Keur — Uie Meting &amp; Data Bestuur</title>
+<meta name="description" content="Seisoenale uie-meting, data-invoer en grafieke vir De Keur.">
+<meta name="theme-color" content="#2e6f40">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
+<link rel="icon" href="/icons/icon-192.png" type="image/png" sizes="192x192">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="De Keur Uie">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<script>
+  // Apply the saved (or system) colour theme before the page paints.
+  (function () {
+    var t = null;
+    try { t = localStorage.getItem("deKeurTema"); } catch (e) {}
+    if (t !== "dark" && t !== "light") t = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+    document.documentElement.setAttribute("data-theme", t);
+  })();
+</script>
+<style>
+  :root {
+    --primary: #2e6f40;
+    --primary-dark: #1f4e2c;
+    --accent: #e8f5e9;
+    --bg: #f4f6f4;
+    --card: #ffffff;
+    --border: #d5ddd6;
+    --text: #1e2923;
+    --muted: #5c6b61;
+    --primary-deep: #1f4e2c;
+    --primary-text: #2e6f40;
+    --header-bg: #2e6f40;
+    --surface: #ffffff;
+    --surface-alt: #fafcfa;
+    --surface-muted: #eef3ef;
+    --tab-bg: #e9eeea;
+    --calc-bg: #f3f8f4;
+    --avg-bg: #e8f5e9;
+    --graph-bg: #fbfdfb;
+    --graph-controls-bg: #f2f6f3;
+    --graph-controls-border: #dfe7e1;
+    --canvas-bg: #ffffff;
+    --canvas-border: #e2e8e4;
+    --chart-grid: #e5ebe7;
+    --chart-axis: #94a3b8;
+    --chart-label: #5c6b61;
+    --chart-empty: #6b7280;
+    --chart-point: #ffffff;
+    color-scheme: light;
+  }
+  [data-theme="dark"] {
+    --primary-dark: #9ad8ab;
+    --primary-text: #86cf9c;
+    --header-bg: #1f4e2c;
+    --accent: #21402b;
+    --bg: #111713;
+    --card: #19211c;
+    --border: #2f3d34;
+    --text: #e3ebe5;
+    --muted: #9aab9f;
+    --surface: #1f2923;
+    --surface-alt: #1a231e;
+    --surface-muted: #243029;
+    --tab-bg: #1d2620;
+    --calc-bg: #1d2b22;
+    --avg-bg: #21402b;
+    --graph-bg: #161e19;
+    --graph-controls-bg: #1c2620;
+    --graph-controls-border: #2f3d34;
+    --canvas-bg: #121915;
+    --canvas-border: #2f3d34;
+    --chart-grid: #26322b;
+    --chart-axis: #5d6e64;
+    --chart-label: #9aab9f;
+    --chart-empty: #8b9a90;
+    --chart-point: #121915;
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  body { margin: 0; background: var(--bg); color: var(--text); }
+  header {
+    background: var(--header-bg); color: #fff; padding: 16px 24px;
+    display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.12);
+  }
+  header h1 { margin: 0; font-size: 1.3rem; }
+  header p { margin: 2px 0 0; font-size: 0.85rem; opacity: 0.9; }
+  .header-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+  button {
+    cursor: pointer; border: none; border-radius: 6px; padding: 8px 14px;
+    font-weight: 600; font-size: 0.85rem; transition: 0.15s;
+  }
+  .btn-light { background: var(--surface); color: var(--primary-dark); }
+  .btn-light:hover { background: var(--accent); }
+  .btn-primary { background: var(--primary); color: #fff; }
+  .btn-primary:hover { background: var(--primary-deep); }
+  .btn-danger { background: #d9534f; color: #fff; padding: 4px 8px; font-size: 0.78rem; }
+  .btn-outline { background: transparent; border: 1px solid var(--primary-text); color: var(--primary-text); }
+  .btn-outline:hover { background: var(--accent); }
+  .btn-mini {
+    padding: 3px 8px; font-size: 0.75rem; border-radius: 4px;
+    background: var(--surface-muted); color: var(--primary-dark); border: 1px solid var(--border);
+  }
+  .btn-mini:hover { background: var(--accent); }
+
+  .year-bar {
+    background: var(--surface); border-bottom: 2px solid var(--border); padding: 12px 24px 0;
+    display: flex; gap: 8px; flex-wrap: wrap; align-items: center;
+  }
+  .year-slot {
+    padding: 10px 20px; border-radius: 8px 8px 0 0; background: var(--tab-bg);
+    color: var(--muted); font-weight: 700; cursor: pointer; border: 1px solid var(--border);
+    border-bottom: none; position: relative; top: 2px;
+  }
+  .year-slot.active {
+    background: var(--bg); color: var(--primary-dark);
+    border-top: 3px solid var(--primary); border-bottom: 2px solid var(--bg);
+  }
+  .add-year-btn {
+    padding: 7px 12px; margin-bottom: 6px; background: var(--accent);
+    color: var(--primary-dark); border: 1px dashed var(--primary);
+  }
+
+  .container { max-width: 1380px; margin: 20px auto; padding: 0 20px; }
+  .sub-tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 18px; }
+  .sub-tab {
+    background: var(--surface); color: var(--text); border: 1px solid var(--border);
+    padding: 8px 16px; border-radius: 20px;
+  }
+  .sub-tab.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+
+  .card {
+    background: var(--card); border: 1px solid var(--border); border-radius: 10px;
+    padding: 18px; margin-bottom: 20px; box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+  }
+  .card-header {
+    display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap;
+    gap: 10px; margin-bottom: 14px; border-bottom: 1px solid var(--border); padding-bottom: 10px;
+  }
+  .card-header h2 { margin: 0; font-size: 1.1rem; color: var(--primary-dark); }
+  .meta-row { display: flex; gap: 16px; flex-wrap: wrap; align-items: center; font-size: 0.88rem; }
+  .meta-row label { font-weight: 600; color: var(--muted); }
+  .meta-row input, .meta-row select {
+    padding: 5px 8px; border: 1px solid var(--border); border-radius: 5px; font-size: 0.88rem;
+    background: var(--surface); color: var(--text);
+  }
+
+  .uieloop-grid {
+    display: grid; grid-template-columns: minmax(320px, 1.15fr) minmax(340px, 1fr); gap: 18px;
+  }
+  @media (max-width: 960px) { .uieloop-grid { grid-template-columns: 1fr; } }
+  .field-group { margin-bottom: 12px; }
+  .field-group label { display: block; font-size: 0.82rem; font-weight: 700; color: var(--primary-dark); margin-bottom: 4px; }
+  .field-group input, .field-group textarea, .field-group select {
+    width: 100%; padding: 7px 9px; border: 1px solid var(--border); border-radius: 6px;
+    font-size: 0.86rem; background: var(--surface-alt); color: var(--text);
+  }
+  .field-group textarea { min-height: 64px; resize: vertical; }
+  .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .three-col { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
+
+  .table-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 0.86rem; }
+  th, td { border: 1px solid var(--border); padding: 6px 8px; text-align: center; min-width: 82px; }
+  th { background: var(--surface-muted); color: var(--primary-dark); font-weight: 700; }
+  td:first-child, th:first-child { text-align: left; font-weight: 600; background: var(--surface-alt); min-width: 120px; }
+  td input {
+    width: 100%; border: 1px solid transparent; background: transparent;
+    text-align: center; padding: 4px; font-size: 0.86rem; color: var(--text);
+  }
+  td input:focus { outline: none; border-color: var(--primary); background: var(--surface); border-radius: 4px; }
+  .calc-cell { background: var(--calc-bg); font-weight: 700; color: var(--primary-dark); }
+  .avg-row td { background: var(--avg-bg); font-weight: 700; color: var(--primary-dark); }
+  .toolbar { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+
+  /* Line Graph & Data Selector Styling */
+  .graph-box {
+    margin-top: 16px;
+    padding: 14px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--graph-bg);
+    position: relative;
+  }
+  .graph-title {
+    font-size: 0.92rem;
+    font-weight: 700;
+    color: var(--primary-dark);
+    margin: 0 0 8px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .graph-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 10px;
+    margin-bottom: 10px;
+    background: var(--graph-controls-bg);
+    border: 1px solid var(--graph-controls-border);
+    border-radius: 6px;
+    font-size: 0.8rem;
+  }
+  .graph-controls-label {
+    font-weight: 700;
+    color: var(--primary-dark);
+    margin-right: 2px;
+  }
+  .series-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 3px 8px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    cursor: pointer;
+    user-select: none;
+    font-weight: 600;
+    color: var(--text);
+  }
+  .series-chip input[type="checkbox"] {
+    margin: 0;
+    cursor: pointer;
+    accent-color: var(--primary);
+  }
+  .graph-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-top: 8px;
+    font-size: 0.8rem;
+  }
+  .legend-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--text);
+    font-weight: 600;
+  }
+  .legend-swatch {
+    width: 14px;
+    height: 4px;
+    border-radius: 2px;
+    display: inline-block;
+  }
+  canvas.line-graph {
+    width: 100%;
+    height: 270px;
+    display: block;
+    background: var(--canvas-bg);
+    border: 1px solid var(--canvas-border);
+    border-radius: 6px;
+  }
+  canvas.line-graph.tall {
+    height: 360px;
+  }
+  .graph-tooltip {
+    position: fixed;
+    background: rgba(20, 36, 26, 0.94);
+    color: #fff;
+    padding: 6px 10px;
+    border-radius: 6px;
+    font-size: 0.78rem;
+    pointer-events: none;
+    z-index: 999;
+    display: none;
+    box-shadow: 0 3px 8px rgba(0,0,0,0.2);
+    line-height: 1.4;
+  }
+
+  .status-toast {
+    position: fixed; bottom: 18px; right: 18px; background: var(--primary-deep);
+    color: #fff; padding: 10px 16px; border-radius: 6px; font-size: 0.85rem;
+    opacity: 0; transition: opacity 0.25s; pointer-events: none;
+  }
+  .status-toast.show { opacity: 1; }
+  .btn-install { background: #ffd66b; color: #3b2a06; }
+  .btn-install:hover { background: #ffe39a; }
+  .btn-theme { background: rgba(255,255,255,0.16); color: #fff; border: 1px solid rgba(255,255,255,0.35); }
+  .btn-theme:hover { background: rgba(255,255,255,0.28); }
+  [hidden] { display: none !important; }
+  .install-dialog {
+    border: none; border-radius: 10px; padding: 22px 24px; max-width: 440px; width: calc(100% - 32px);
+    background: var(--card); color: var(--text); box-shadow: 0 12px 32px rgba(0,0,0,0.25);
+  }
+  .install-dialog::backdrop { background: rgba(20, 36, 26, 0.45); }
+  .install-dialog h2 { margin: 0 0 10px; font-size: 1.1rem; color: var(--primary-dark); }
+  .install-dialog p { margin: 0 0 10px; font-size: 0.9rem; line-height: 1.5; }
+  .install-dialog .install-actions { display: flex; justify-content: flex-end; margin-top: 14px; }
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>🧅 De Keur — Uie Meting &amp; Data Bestuur</h1>
+    <p>Seisoenale data-invoer, Uieloop-templaat, pasgemaakte lyngrafieke &amp; vergelyking per jaar</p>
+  </div>
+  <div class="header-actions">
+    <button class="btn-light" onclick="exportCSV()">📥 Laai CSV af (Huidige Jaar)</button>
+    <button class="btn-light" onclick="exportJSON()">💾 Rugsteun Alles (JSON)</button>
+    <button class="btn-light" onclick="document.getElementById('importFile').click()">📂 Laai Rugsteun In (JSON)</button>
+    <input type="file" id="importFile" accept="application/json,.json" hidden onchange="importJSON(this)">
+    <button class="btn-light" onclick="resetDefaults()">↺ Herstel Oorspronklike Data</button>
+    <button class="btn-theme" id="themeBtn" onclick="toggleTheme()">🌙 Donker Modus</button>
+    <button class="btn-install" id="installBtn" onclick="installApp()">🖥️ Installeer Toep</button>
+  </div>
+</header>
+
+<dialog class="install-dialog" id="installDialog">
+  <h2>🖥️ Installeer De Keur Uie</h2>
+  <div id="installSteps"></div>
+  <div class="install-actions">
+    <button class="btn-primary" onclick="document.getElementById('installDialog').close()">Reg so</button>
+  </div>
+</dialog>
+
+<div class="year-bar" id="yearBar">
+    <div class="year-slot " onclick="activeYear='2023'; render();">
+      📅 Seisoen 2023
+    </div>
+  
+    <div class="year-slot " onclick="activeYear='2024'; render();">
+      📅 Seisoen 2024
+    </div>
+  
+    <div class="year-slot active" onclick="activeYear='2025'; render();">
+      📅 Seisoen 2025
+    </div>
+  
+    <div class="year-slot " onclick="activeYear='2026'; render();">
+      📅 Seisoen 2026
+    </div>
+  <button class="add-year-btn" onclick="addYearSlot()">+ Voeg Jaar-gleuf By</button></div>
+
+<div class="container">
+  <div class="sub-tabs" id="subTabs">
+    <button class="sub-tab " onclick="activeTab='uieloop'; render();">
+      📋 Uieloop Templaat (LU 1 &amp; LU 2)
+    </button>
+  
+    <button class="sub-tab " onclick="activeTab='bol'; render();">
+      🧅 Bolgroottes (mm)
+    </button>
+  
+    <button class="sub-tab " onclick="activeTab='lof'; render();">
+      🌱 Loflengtes (cm)
+    </button>
+  
+    <button class="sub-tab " onclick="activeTab='weer'; render();">
+      🌦️ Belangrike Weerdata
+    </button>
+  
+    <button class="sub-tab " onclick="activeTab='ekstra'; render();">
+      📊 Stand, Gewigte, Water &amp; Vrot
+    </button>
+  
+    <button class="sub-tab active" onclick="activeTab='custom'; render();">
+      📈 Pasgemaakte Grafiek
+    </button>
+  </div>
+  <div id="contentArea">
+      <div class="card">
+        <div class="card-header">
+          <h2>📈 Pasgemaakte Grafiek Bouer</h2>
+        </div>
+
+        <div class="three-col">
+          <div class="field-group">
+            <label>1. Kies Seisoen (Jaar):</label>
+            <select onchange="customGraphState.year=this.value; customGraphState.blockIdx=0; customGraphState.selectedDates=null; graphSelectionState.delete('customGraphCanvas'); render();">
+              <option value="2023">Seisoen 2023</option><option value="2024">Seisoen 2024</option><option value="2025">Seisoen 2025</option><option value="2026" selected="">Seisoen 2026</option>
+            </select>
+          </div>
+
+          <div class="field-group">
+            <label>2. Kies Afdeling / Databron:</label>
+            <select onchange="customGraphState.section=this.value; customGraphState.blockIdx=0; customGraphState.selectedDates=null; graphSelectionState.delete('customGraphCanvas'); render();">
+              <option value="bol">🧅 Bolgroottes (mm)</option><option value="lof" selected="">🌱 Loflengtes (cm)</option><option value="weer">🌦️ Belangrike Weerdata</option><option value="uieloop">📋 Uieloop Ekstra Weer</option><option value="water">💧 Daaglikse Watergebruik</option><option value="vrot">🦠 Vrot Lof &amp; Saadkop</option>
+            </select>
+          </div>
+
+          <div class="field-group">
+            <label>3. Kies Blok / Land:</label>
+            <select disabled="" onchange="customGraphState.blockIdx=+this.value; customGraphState.selectedDates=null; graphSelectionState.delete('customGraphCanvas'); render();">
+              <option value="0" selected="">Lande 1, 2 &amp; 3 (Groei in cm)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="graph-box" style="margin-top:8px">
+          <div class="graph-title">
+            <span>Pasgemaakte Lyngrafiek — Seisoen 2026</span>
+          </div>
+          <div id="customSeriesControls" class="graph-controls">
+    <span class="graph-controls-label">Kies data vir grafiek:</span>
+    
+      <label class="series-chip" style="opacity:1" title="Kies of verwyder reeks">
+        <input type="checkbox" checked="" onchange="toggleGraphSeries('customGraphCanvas', 0, this.checked)">
+        <span class="legend-swatch" style="background:#2e6f40;width:10px;height:10px;border-radius:50%"></span>
+        <span>Land 1</span>
+      </label>
+    
+      <label class="series-chip" style="opacity:1" title="Kies of verwyder reeks">
+        <input type="checkbox" checked="" onchange="toggleGraphSeries('customGraphCanvas', 1, this.checked)">
+        <span class="legend-swatch" style="background:#2563eb;width:10px;height:10px;border-radius:50%"></span>
+        <span>Land 2</span>
+      </label>
+    
+      <label class="series-chip" style="opacity:1" title="Kies of verwyder reeks">
+        <input type="checkbox" checked="" onchange="toggleGraphSeries('customGraphCanvas', 2, this.checked)">
+        <span class="legend-swatch" style="background:#d97706;width:10px;height:10px;border-radius:50%"></span>
+        <span>Land 3:1</span>
+      </label>
+    
+      <label class="series-chip" style="opacity:1" title="Kies of verwyder reeks">
+        <input type="checkbox" checked="" onchange="toggleGraphSeries('customGraphCanvas', 3, this.checked)">
+        <span class="legend-swatch" style="background:#dc2626;width:10px;height:10px;border-radius:50%"></span>
+        <span>Land 3:2</span>
+      </label>
+    
+      <label class="series-chip" style="opacity:1" title="Kies of verwyder reeks">
+        <input type="checkbox" checked="" onchange="toggleGraphSeries('customGraphCanvas', 4, this.checked)">
+        <span class="legend-swatch" style="background:#7c3aed;width:10px;height:10px;border-radius:50%"></span>
+        <span>Land 3:3</span>
+      </label>
+    
+    <button type="button" class="btn-mini" onclick="setAllGraphSeries('customGraphCanvas', true)">Alles</button>
+    <button type="button" class="btn-mini" onclick="setAllGraphSeries('customGraphCanvas', false)">Geen</button>
+  </div>
+          <div id="customDateControls" class="graph-controls">
+    <span class="graph-controls-label">Kies datums / punte:</span>
+    
+    <label class="series-chip">
+      <input type="checkbox" checked="" onchange="toggleCustomDate(0, this.checked)">
+      <span>22 Sep</span>
+    </label>
+  
+    <label class="series-chip">
+      <input type="checkbox" checked="" onchange="toggleCustomDate(1, this.checked)">
+      <span>28 Sep</span>
+    </label>
+  
+    <label class="series-chip">
+      <input type="checkbox" checked="" onchange="toggleCustomDate(2, this.checked)">
+      <span>5 Okt</span>
+    </label>
+  
+    <label class="series-chip">
+      <input type="checkbox" checked="" onchange="toggleCustomDate(3, this.checked)">
+      <span>12 Okt</span>
+    </label>
+  
+    <label class="series-chip">
+      <input type="checkbox" checked="" onchange="toggleCustomDate(4, this.checked)">
+      <span>19 Okt</span>
+    </label>
+  
+    <label class="series-chip">
+      <input type="checkbox" checked="" onchange="toggleCustomDate(5, this.checked)">
+      <span>26 Okt</span>
+    </label>
+  
+    <label class="series-chip">
+      <input type="checkbox" checked="" onchange="toggleCustomDate(6, this.checked)">
+      <span>9 Nov</span>
+    </label>
+  
+    <label class="series-chip">
+      <input type="checkbox" checked="" onchange="toggleCustomDate(7, this.checked)">
+      <span>16 Nov</span>
+    </label>
+  
+    <label class="series-chip">
+      <input type="checkbox" checked="" onchange="toggleCustomDate(8, this.checked)">
+      <span>23 Nov</span>
+    </label>
+  
+    <label class="series-chip">
+      <input type="checkbox" checked="" onchange="toggleCustomDate(9, this.checked)">
+      <span>30 Nov</span>
+    </label>
+  
+    <label class="series-chip">
+      <input type="checkbox" checked="" onchange="toggleCustomDate(10, this.checked)">
+      <span>7 Dec</span>
+    </label>
+  
+    <label class="series-chip">
+      <input type="checkbox" checked="" onchange="toggleCustomDate(11, this.checked)">
+      <span>14 Dec</span>
+    </label>
+  
+    <label class="series-chip">
+      <input type="checkbox" checked="" onchange="toggleCustomDate(12, this.checked)">
+      <span>21 Dec</span>
+    </label>
+  
+    <button type="button" class="btn-mini" onclick="setAllCustomDates(true)">Alles</button>
+    <button type="button" class="btn-mini" onclick="setAllCustomDates(false)">Geen</button>
+  </div>
+          <canvas id="customGraphCanvas" class="line-graph tall" width="1591" height="450" data-hover-bound="1"></canvas>
+          <div id="customGraphLegend" class="graph-legend">
+          <span class="legend-item">
+            <span class="legend-swatch" style="background:#2e6f40"></span>
+            Land 1
+          </span>
+        
+          <span class="legend-item">
+            <span class="legend-swatch" style="background:#2563eb"></span>
+            Land 2
+          </span>
+        
+          <span class="legend-item">
+            <span class="legend-swatch" style="background:#d97706"></span>
+            Land 3:1
+          </span>
+        
+          <span class="legend-item">
+            <span class="legend-swatch" style="background:#dc2626"></span>
+            Land 3:2
+          </span>
+        
+          <span class="legend-item">
+            <span class="legend-swatch" style="background:#7c3aed"></span>
+            Land 3:3
+          </span>
+        </div>
+        </div>
+      </div>
+    </div>
+</div>
+
+<div class="graph-tooltip" id="graphTooltip" style="display: none;"></div>
+<div class="status-toast" id="toast">Stoor suksesvol!</div>
+
+<script>
+const DEFAULT_DATA = {
+  "2023": {
+    uieloop: [],
+    bol: [],
+    lof: [
+      {
+        land: "Land 2",
+        plantDate: "2023-08-31",
+        dates: ["23 Okt", "31 Okt", "6 Nov", "27 Nov"],
+        rows: [
+          { label: "Gemiddelde Lof (cm)", vals: [25.2, 15.0, 21.8, 18.3] }
+        ]
+      }
+    ],
+    weer: { dates: [], rows: [] },
+    ekstra: { stand: [], gewigte: [], water: [], vrot: [] }
+  },
+  "2024": {
+    uieloop: [],
+    bol: [
+      {
+        land: "Buite Uie — Land 1",
+        plantDate: "2024-08-05",
+        dates: ["15 Nov", "22 Nov", "29 Nov"],
+        rows: [
+          { label: "Ui 1", vals: [50, 62, 65] },
+          { label: "Ui 2", vals: [43.2, 52, 53] },
+          { label: "Ui 3", vals: [63.1, 72.2, 80.3] },
+          { label: "Ui 4", vals: [55, 62.2, 67.2] },
+          { label: "Ui 5", vals: [60, 66.8, 74] }
+        ]
+      },
+      {
+        land: "Buite Uie — Land 2",
+        plantDate: "2024-08-09",
+        dates: ["15 Nov", "22 Nov", "29 Nov"],
+        rows: [
+          { label: "Ui 1", vals: ["", 57.5, 70] },
+          { label: "Ui 2", vals: ["", 60, 67] },
+          { label: "Ui 3", vals: ["", 48.5, 59] },
+          { label: "Ui 4", vals: ["", 51.9, 57] },
+          { label: "Ui 5", vals: ["", 56.5, 65] }
+        ]
+      },
+      {
+        land: "Binne Uie — Land 1",
+        plantDate: "2024-08-05",
+        dates: ["29 Nov", "6 Dec", "13 Dec"],
+        rows: [
+          { label: "Ui 1", vals: [70.9, 72.2, 73.5] },
+          { label: "Ui 2", vals: [60, 66.2, 66.4] },
+          { label: "Ui 3", vals: [53.3, 56.1, 57.8] },
+          { label: "Ui 4", vals: [60.9, 64.8, 65.4] },
+          { label: "Ui 5", vals: [63, 66.2, 67] }
+        ]
+      },
+      {
+        land: "Binne Uie — Land 2",
+        plantDate: "2024-08-09",
+        dates: ["29 Nov", "6 Dec", "13 Dec"],
+        rows: [
+          { label: "Ui 1", vals: [67, 73.4, 76] },
+          { label: "Ui 2", vals: [61, 66.2, 67.8] },
+          { label: "Ui 3", vals: [54, 57.9, 58.8] },
+          { label: "Ui 4", vals: [57.8, 63.6, 65] },
+          { label: "Ui 5", vals: [63, 68.2, 73] }
+        ]
+      }
+    ],
+    lof: [
+      {
+        land: "Alle Lande (Groei per tydperk in cm)",
+        plantDate: "2024-08-05",
+        dates: ["13 Sep", "20 Sep", "1 Okt", "7 Okt", "11 Okt", "14 Okt", "18 Okt", "25 Okt", "1 Nov", "3 Dec"],
+        rows: [
+          { label: "Land 1 (Onder)", vals: [10.2, "", 10.6, "", 9.9, 7.4, 7.7, 7.4, "", 2] },
+          { label: "Land 1 (Bo)", vals: ["", "", 19, "", 9.3, 5.9, "", 5.2, 6, 3.5] },
+          { label: "Land 2", vals: [9.4, 6.6, 8, 5.4, 9.6, 6.2, 4.1, 11.1, 17.9, 4.5] },
+          { label: "Land 3", vals: [8.2, "", 10.2, 4.8, 6.8, 6.7, 5.3, 8.8, 3.6, 6] }
+        ]
+      }
+    ],
+    weer: {
+      dates: ["13 Sep", "20 Sep", "1 Okt", "7 Okt", "11 Okt", "14 Okt", "18 Okt", "25 Okt", "1 Nov", "3 Dec"],
+      rows: [
+        { label: "Gemid. Temp (°C)", vals: ["17/8", "16,29/6,64", "16,1/7,68", "25,16/6,42", "15,29/9,6", "28/10,5", "22,75/9,13", "23,57/8,25", "20/11", "26,28/17,79"] }
+      ]
+    },
+    ekstra: {
+      gewigte: [
+        { nr: 1, l1_aan: 300, l2_aan: 320, l1_af: 160, l2_af: 180 },
+        { nr: 2, l1_aan: 260, l2_aan: 260, l1_af: "", l2_af: "" },
+        { nr: 3, l1_aan: 320, l2_aan: 320, l1_af: "", l2_af: "" },
+        { nr: 4, l1_aan: 360, l2_aan: 360, l1_af: "", l2_af: "" },
+        { nr: 5, l1_aan: 260, l2_aan: 300, l1_af: "", l2_af: "" },
+        { nr: 6, l1_aan: 320, l2_aan: 320, l1_af: "", l2_af: "" },
+        { nr: 7, l1_aan: 240, l2_aan: 290, l1_af: "", l2_af: "" },
+        { nr: 8, l1_aan: 280, l2_aan: 280, l1_af: "", l2_af: "" },
+        { nr: 9, l1_aan: 300, l2_aan: 260, l1_af: "", l2_af: "" },
+        { nr: 10, l1_aan: 320, l2_aan: 300, l1_af: "", l2_af: "" }
+      ],
+      water: [
+        { datum: "15 Nov", val: 224 }, { datum: "16 Nov", val: 177 }, { datum: "18 Nov", val: 243 },
+        { datum: "19 Nov", val: 563 }, { datum: "20 Nov", val: 281 }, { datum: "21 Nov", val: 163 },
+        { datum: "22 Nov", val: 288 }, { datum: "23 Nov", val: 198 }, { datum: "25 Nov", val: 230 },
+        { datum: "26 Nov", val: 75 }, { datum: "27 Nov", val: 131 }, { datum: "28 Nov", val: 187 },
+        { datum: "29 Nov", val: 231 }, { datum: "30 Nov", val: 356 }, { datum: "2 Dec", val: 303 },
+        { datum: "3 Dec", val: 267 }, { datum: "4 Dec", val: 74 }, { datum: "5 Dec", val: 13 },
+        { datum: "6 Dec", val: 280 }
+      ],
+      vrot: [
+        { monster: 1, bruin: 0, saadkop: 3 }, { monster: 2, bruin: 0, saadkop: 1 },
+        { monster: 3, bruin: 0, saadkop: 4 }, { monster: 4, bruin: 1, saadkop: 4 },
+        { monster: 5, bruin: 0, saadkop: 3 }, { monster: 6, bruin: 3, saadkop: 4 },
+        { monster: 7, bruin: 0, saadkop: 6 }, { monster: 8, bruin: 0, saadkop: 0 },
+        { monster: 9, bruin: 0, saadkop: 4 }, { monster: 10, bruin: 3, saadkop: 2 },
+        { monster: 11, bruin: 0, saadkop: 4 }
+      ],
+      stand: []
+    }
+  },
+  "2025": {
+    uieloop: [
+      {
+        landNommer: "LU 1",
+        plantDate: "2025-08-16",
+        standtelling: "0.91 (91%)",
+        lofgroeiData: "12,15 cm Per week\nGemidelde grootte: 85,05 cm",
+        bolgroeiData: "5,925 mm Per week\nGemiddelde grootte: 73,7",
+        onkruidbeheer: "1,5L goal direk na plant,\n4 weke later 1,5L goal",
+        plaagbeheer: "2x 1L per ha profenofos\n2x 2L per Ha protector\n1x Royal MH",
+        besproeiing: "Maandae: 1uur op swaar grond (2 x 30 mins), 2 Ure op sandgrond (2 x 1 uur)\nDinsdae: 1 uur oor die hele land (2 x 30 mins)\nWoensdae: 1,5 ure oor die hele land (2 x 45 mins)\nDonderdae: 1 uur oor die hele land (2 x 30 mins)\nVrydae: 1 uur oor die hele land (2 x 30 mins) afhangende van die temperatuur\nSaterdae: 1 uur oor die hele land (2 x 30 mins)\nSondae: Geen water",
+        geskatteOpbrengs: "82 t/ha",
+        algemeneInligting: "2x 4L Thrust\nSwak kolle: Vroeg nitrabor uitgesaai (1x met hand, 1x met strooier, 250kg per ha)\nKlei grond: Geblusde kalk",
+        ekstraWeer: {
+          dates: ["3 Nov", "10 Nov", "17 Nov", "24 Nov", "1 Dec", "8 Dec"],
+          rows: [
+            { label: "Gemiddelde temperatuur", vals: ["31/13", "30,6/12,4", "31,4/13,9", "31,2/13,1", "31,3/13,1", "28,4/9,9"] },
+            { label: "Humiditeit", vals: [0.482, 0.49, 0.41, 0.475, 0.43, 0.535] },
+            { label: "Son ure", vals: [43.6, 48.6, 48.6, 47, 44.4, 44.6] },
+            { label: "Evapotranspirasie", vals: ["27,6mm", "30,3mm", "30,7mm", "29,6mm", "29,8mm", "28,2mm"] },
+            { label: "Windspoed", vals: ["5 km/h", "4,9 km/h", "6,2 km/h", "4,9 km/h", "5,6 km/h", "5,7 km/h"] }
+          ]
+        }
+      },
+      {
+        landNommer: "LU 2",
+        plantDate: "2025-09-04",
+        standtelling: "0.9357 (93.57%)",
+        lofgroeiData: "8,31 cm Per week\nGemiddelde grootte: 74,8 cm",
+        bolgroeiData: "6,53 mm Per week\nGemiddelde grootte: 68,95",
+        onkruidbeheer: "2L Goal 10 dae na plant,\n4 weke later 1,5L Goal,\n2,5L oxonal 4 weke na goal (slegs 2 Ha)",
+        plaagbeheer: "1x 1L per Ha Profenofos\n2x 2L per Ha protector\n2x 2kg per Ha Crater",
+        besproeiing: "Maandae: 2ure\nDinsdae: 1 uur (2 x 30 min)\nWoensdae: 2ure (2 x 1 uur)\nDonderdae: 1 uur (2 x 30 min)\nVrydae: 1,5 ure (2 x 45 min)\nSaterdae: 1 uur\nSondae: Geen water\nHANTEER SAND EN SWAARDER GROND DIESELFDE",
+        geskatteOpbrengs: "87 t/ha",
+        algemeneInligting: "1x 4L Thrust\nSwak kolle: Vroeg nitrabor uitgesaai (1x met hand, 1x met strooier, 250kg per ha)\nKlei grond: Geblusde kalk",
+        ekstraWeer: {
+          dates: ["3 Nov", "10 Nov", "17 Nov", "24 Nov", "1 Dec", "8 Dec"],
+          rows: [
+            { label: "Gemiddelde temperatuur", vals: ["31/13", "30,6/12,4", "31,4/13,9", "31,2/13,1", "31,3/13,1", "28,4/9,9"] },
+            { label: "Humiditeit", vals: [0.482, 0.49, 0.41, 0.475, 0.43, 0.535] },
+            { label: "Son ure", vals: [43.6, 48.6, 48.6, 47, 44.4, 44.6] },
+            { label: "Evapotranspirasie", vals: ["27,6mm", "30,3mm", "30,7mm", "29,6mm", "29,8mm", "28,2mm"] },
+            { label: "Windspoed", vals: ["5 km/h", "4,9 km/h", "6,2 km/h", "4,9 km/h", "5,6 km/h", "5,7 km/h"] }
+          ]
+        }
+      }
+    ],
+    bol: [
+      {
+        land: "Land 1 (Uieloop Templaat)",
+        plantDate: "2025-08-16",
+        dates: ["24 Nov", "1 Dec", "8 Dec", "15 Dec"],
+        rows: [
+          { label: "Ui 1", vals: [64.5, 70.3, 72.7, 74.5] },
+          { label: "Ui 2", vals: [54, 64.7, 71.9, 75.9] },
+          { label: "Ui 3", vals: [55, 62.1, 67.4, 69.3] },
+          { label: "Ui 4", vals: [50.2, 60.3, 69.4, 75.1] }
+        ]
+      },
+      {
+        land: "Land 2 (Uieloop Templaat)",
+        plantDate: "2025-09-04",
+        dates: ["24 Nov", "1 Dec", "8 Dec", "15 Dec"],
+        rows: [
+          { label: "Ui 1", vals: [44.2, 54.5, 60, 68.1] },
+          { label: "Ui 2", vals: [55.9, 63.9, 64, 68] },
+          { label: "Ui 3", vals: [40.3, 43.9, 57.3, 62.5] },
+          { label: "Ui 4", vals: [52.9, 60.6, 71.3, 74.7] },
+          { label: "Ui 5", vals: [53.8, 59, 63.7, 69.4] },
+          { label: "Ui 6", vals: [49, 65.5, 67, 71] }
+        ]
+      }
+    ],
+    lof: [
+      {
+        land: "Land 1 (Groei in cm)",
+        plantDate: "2025-08-16",
+        dates: ["1 Okt", "7 Okt", "13 Okt", "20 Okt", "27 Okt", "24 Nov", "1 Dec", "8 Dec", "15 Dec"],
+        rows: [
+          { label: "Ui 1", vals: [16.5, 9.8, 19.4, 10, 9, 16.5, 5.8, "VAL", "VAL"] },
+          { label: "Ui 2", vals: [9.5, 12.8, 19.5, 13.3, 15.6, 10.4, 2, "VAL", "VAL"] }
+        ]
+      },
+      {
+        land: "Land 2 (Groei in cm)",
+        plantDate: "2025-09-04",
+        dates: ["1 Okt", "7 Okt", "13 Okt", "20 Okt", "27 Okt", "3 Nov", "10 Nov", "24 Nov", "1 Dec", "8 Dec"],
+        rows: [
+          { label: "Ui 1", vals: [7.8, 2, 7.7, 3.3, 8, 3.5, 17, 9.5, 7.1, "VAL"] },
+          { label: "Ui 2", vals: [10.9, 6.1, 8, 3.3, 12.2, 14.3, 6.1, 11.7, 5.2, "VAL"] },
+          { label: "Ui 3", vals: [11, 6, 9, 11.5, 9.8, 11, 10.8, 7.9, 3.7, "VAL"] }
+        ]
+      }
+    ],
+    weer: {
+      dates: ["11 Aug", "18 Aug", "25 Aug", "1 Sep", "8 Sep", "15 Sep", "22 Sep", "29 Sep", "6 Okt", "13 Okt", "20 Okt", "27 Okt", "3 Nov", "10 Nov", "17 Nov", "24 Nov", "1 Dec", "8 Dec"],
+      rows: [
+        { label: "Gemid. Temp (°C)", vals: ["21,9/12,3", "23,3/13", "22/5,4", "22,2/6,6", "23,4/8,3", "18,6/3,7", "22,3/6,6", "20,6/6,9", "24/7,9", "23,1/5,7", "24,9/8,1", "24,4/5,2", "31/13", "30,6/12,4", "31,4/13,9", "31,2/13,1", "31,3/13,1", "28,4/9,9"] },
+        { label: "Humiditeit (%)", vals: [76.2, 70.6, 65.0, 56.7, 67.3, 70.2, 57.9, 61.4, 63.5, 63.6, 57.3, 57.4, 48.2, 49.0, 41.0, 47.5, 43.0, 53.5] },
+        { label: "Son ure", vals: ["", "", 27.8, 31.8, 34.6, 31.2, 40, 38.4, 36, 44.4, 42.4, 46.6, 43.6, 48.6, 48.6, 47, 44.4, 44.6] },
+        { label: "Evapotranspirasie (mm)", vals: ["", "", 11.2, 17.9, 20, 15.9, 22.7, 21.4, 20.1, 23.3, 23.6, 24.3, 27.6, 30.3, 30.7, 29.6, 29.8, 28.2] },
+        { label: "Windspoed (km/h)", vals: [2.4, 1.2, 1.4, 2.8, 3.3, 4.4, 4.4, 6.6, 3.3, 4, 3.8, 2.7, 5, 4.9, 6.2, 4.9, 5.6, 5.7] }
+      ]
+    },
+    ekstra: {
+      stand: [
+        { land: "Land 1", toets: 1, uit: 140, getal: 126 },
+        { land: "Land 1", toets: 2, uit: 140, getal: 130 },
+        { land: "Land 1", toets: 3, uit: 140, getal: 128 },
+        { land: "Land 1", toets: 4, uit: 140, getal: 125 },
+        { land: "Land 1", toets: 5, uit: 140, getal: 124 },
+        { land: "Land 1", toets: 6, uit: 140, getal: 132 },
+        { land: "Land 2", toets: 1, uit: 140, getal: 130 },
+        { land: "Land 2", toets: 2, uit: 140, getal: 128 },
+        { land: "Land 2", toets: 3, uit: 140, getal: 131 },
+        { land: "Land 2", toets: 4, uit: 140, getal: 128 },
+        { land: "Land 2", toets: 5, uit: 140, getal: 134 },
+        { land: "Land 2", toets: 6, uit: 140, getal: 135 }
+      ],
+      gewigte: [], water: [], vrot: []
+    }
+  },
+  "2026": {
+    uieloop: [],
+    bol: [
+      {
+        land: "Land 1",
+        plantDate: "",
+        dates: ["23 Nov", "30 Nov", "7 Dec", "14 Dec", "21 Dec"],
+        rows: [
+          { label: "Ui 1", vals: [61.4, "", "", "", ""] },
+          { label: "Ui 2", vals: [47.5, "", "", "", ""] },
+          { label: "Ui 3", vals: [47.2, "", "", "", ""] },
+          { label: "Ui 4", vals: [54.3, "", "", "", ""] }
+        ]
+      },
+      {
+        land: "Land 2",
+        plantDate: "",
+        dates: ["23 Nov", "30 Nov", "7 Dec", "14 Dec", "21 Dec"],
+        rows: [
+          { label: "Ui 1", vals: [52.1, "", "", "", ""] }
+        ]
+      },
+      {
+        land: "Land 3",
+        plantDate: "",
+        dates: ["23 Nov", "30 Nov", "7 Dec", "14 Dec", "21 Dec"],
+        rows: [
+          { label: "Land 3:1A", vals: [48.8, "", "", "", ""] },
+          { label: "Land 3:1:1", vals: [46.7, "", "", "", ""] },
+          { label: "Land 3:1:2", vals: [50.2, "", "", "", ""] },
+          { label: "Land 3:1:3", vals: [61.2, "", "", "", ""] },
+          { label: "Land 3:1:4", vals: [41.7, "", "", "", ""] },
+          { label: "Land 3:2:1", vals: [52.2, "", "", "", ""] },
+          { label: "Land 3:2:2", vals: [55.2, "", "", "", ""] },
+          { label: "Land 3:2:3", vals: [46.6, "", "", "", ""] },
+          { label: "Land 3:2:4", vals: [50.2, "", "", "", ""] },
+          { label: "Land 3:3:1", vals: [46.8, "", "", "", ""] },
+          { label: "Land 3:3:2", vals: [59.5, "", "", "", ""] }
+        ]
+      }
+    ],
+    lof: [
+      {
+        land: "Lande 1, 2 & 3 (Groei in cm)",
+        plantDate: "",
+        dates: ["22 Sep", "28 Sep", "5 Okt", "12 Okt", "19 Okt", "26 Okt", "9 Nov", "16 Nov", "23 Nov", "30 Nov", "7 Dec", "14 Dec", "21 Dec"],
+        rows: [
+          { label: "Land 1", vals: [13.2, 7.9, 11.9, 19.9, 7.7, 7.6, 3.9, 4.6, 2.5, "Dooie punt", "Dooie punt", "Dooie punt", "Dooie punt"] },
+          { label: "Land 2", vals: [9, 14.8, 13.1, 7.9, 4.5, 8.7, 5, 2, 1, "Dooie punt", "Dooie punt", "Dooie punt", "Dooie punt"] },
+          { label: "Land 3:1", vals: [5.1, 7.8, 14.8, 14.6, 6.5, 11, 8.1, 9.2, 10.8, "", "", "", ""] },
+          { label: "Land 3:2", vals: [9.6, 5, 12.5, 12.5, 7.7, 9.4, 8, 5, 9.3, "", "", "", ""] },
+          { label: "Land 3:3", vals: [8.5, 3, 18.9, 10.3, 4.3, 6.3, 6.1, 4.4, 16, "", "", "", ""] }
+        ]
+      }
+    ],
+    weer: {
+      dates: ["5 Okt", "12 Okt", "19 Okt", "26 Okt", "9 Nov", "16 Nov", "23 Nov", "30 Nov", "7 Dec", "14 Dec", "21 Dec"],
+      rows: [
+        { label: "Temp Min (°C)", vals: [4.8, 4.1, 2.1, 8.6, 5.5, 8.7, 7.2, "", "", "", ""] },
+        { label: "Temp Max (°C)", vals: [27.7, 26.1, 28, 31.3, 30.2, 31.9, 35.1, "", "", "", ""] },
+        { label: "Temp Gemid. (°C)", vals: [15.8, 14.9, 14.2, 19.9, 16.6, 19.9, 19.3, "", "", "", ""] },
+        { label: "Reënval (mm)", vals: [6.7, 1.7, 5.2, 0.1, 2.4, 0, 0, "", "", "", ""] },
+        { label: "Windspoed (km/h)", vals: [1.6, 2, 1.9, 1.6, 2.3, 1.9, 2.1, "", "", "", ""] },
+        { label: "Humiditeit Min (%)", vals: [23, 23, 22, 30, 20, 17, 18, "", "", "", ""] },
+        { label: "Humiditeit Maks (%)", vals: [97, 97, 97, 97, 97, 97, 97, "", "", "", ""] },
+        { label: "Humiditeit Gemid (%)", vals: [58.4, 64, 68.6, 58.5, 60.6, 51, 50.8, "", "", "", ""] },
+        { label: "Son ure", vals: [91, 91, 91, 84, 84, 84, 89, "", "", "", ""] },
+        { label: "Evapotranspirasie (mm)", vals: [28.7, 25.9, 24.1, 35.6, 32.4, 41.6, 40.3, "", "", "", ""] }
+      ]
+    },
+    ekstra: { stand: [], gewigte: [], water: [], vrot: [] }
+  }
+};
+
+const GRAPH_COLORS = [
+  "#2e6f40", "#2563eb", "#d97706", "#dc2626", "#7c3aed",
+  "#0891b2", "#db2777", "#65a30d", "#4f46e5", "#ea580c", "#0d9488"
+];
+
+let appData = JSON.parse(localStorage.getItem("deKeurUieData_v2")) || structuredClone(DEFAULT_DATA);
+let activeYear = "2025";
+let activeTab = "uieloop";
+const graphRegistry = new Map();
+const graphSelectionState = new Map();
+
+// State for Custom Graph Builder
+const customGraphState = {
+  year: "2025",
+  section: "bol",
+  blockIdx: 0,
+  selectedDates: null // Set<number> of date indices, null = all
+};
+
+function saveState() {
+  localStorage.setItem("deKeurUieData_v2", JSON.stringify(appData));
+  const toast = document.getElementById("toast");
+  toast.classList.add("show");
+  clearTimeout(window._t);
+  window._t = setTimeout(() => toast.classList.remove("show"), 1400);
+}
+
+function resetDefaults() {
+  if (confirm("Wil jy al jou wysigings terugstel na die oorspronklike Excel- en Uieloop-data?")) {
+    appData = structuredClone(DEFAULT_DATA);
+    activeYear = "2025";
+    activeTab = "uieloop";
+    graphSelectionState.clear();
+    customGraphState.year = "2025";
+    customGraphState.section = "bol";
+    customGraphState.blockIdx = 0;
+    customGraphState.selectedDates = null;
+    saveState();
+    render();
+  }
+}
+
+function parseNum(v) {
+  if (v === null || v === undefined || v === "") return NaN;
+  const cleaned = String(v).trim().replace(",", ".");
+  if (!/^-?\d+(\.\d+)?$/.test(cleaned)) return NaN;
+  return parseFloat(cleaned);
+}
+
+function numVals(arr) {
+  return arr.map(parseNum).filter(v => !isNaN(v));
+}
+
+function seriesHasNumericData(s, labels) {
+  return (labels || []).some((_, i) => !isNaN(parseNum(s.vals ? s.vals[i] : NaN)));
+}
+
+function getSelectedIndices(graphId, seriesList, labels, defaultAll = true) {
+  const validIndices = seriesList
+    .map((s, idx) => (seriesHasNumericData(s, labels) ? idx : -1))
+    .filter(idx => idx !== -1);
+
+  if (!graphSelectionState.has(graphId)) {
+    if (defaultAll) {
+      graphSelectionState.set(graphId, new Set(validIndices));
+    } else {
+      graphSelectionState.set(graphId, new Set(validIndices.length ? [validIndices[0]] : []));
+    }
+  } else {
+    const current = graphSelectionState.get(graphId);
+    const filtered = new Set([...current].filter(i => i >= 0 && i < seriesList.length));
+    graphSelectionState.set(graphId, filtered);
+  }
+  return graphSelectionState.get(graphId);
+}
+
+function setAllGraphSeries(graphId, selectAll) {
+  const entry = graphRegistry.get(graphId);
+  if (!entry) return;
+  const { seriesList, labels } = entry;
+  const nextSet = new Set();
+  if (selectAll) {
+    seriesList.forEach((s, idx) => {
+      if (seriesHasNumericData(s, labels)) nextSet.add(idx);
+    });
+  }
+  graphSelectionState.set(graphId, nextSet);
+  renderGraphWithSelection(graphId);
+}
+
+function toggleGraphSeries(graphId, seriesIdx, checked) {
+  const entry = graphRegistry.get(graphId);
+  if (!entry) return;
+  const current = graphSelectionState.get(graphId) || new Set();
+  if (checked) current.add(seriesIdx);
+  else current.delete(seriesIdx);
+  graphSelectionState.set(graphId, current);
+  renderGraphWithSelection(graphId);
+}
+
+function renderSeriesSelector(controlsId, graphId, seriesList, labels, defaultAll = true) {
+  const container = document.getElementById(controlsId);
+  if (!container) return;
+
+  const selected = getSelectedIndices(graphId, seriesList, labels, defaultAll);
+
+  const chipsHtml = seriesList.map((s, idx) => {
+    const hasData = seriesHasNumericData(s, labels);
+    const isChecked = selected.has(idx);
+    const color = GRAPH_COLORS[idx % GRAPH_COLORS.length];
+    return `
+      <label class="series-chip" style="opacity:${hasData ? '1' : '0.55'}" title="${hasData ? 'Kies of verwyder reeks' : 'Geen numeriese data in hierdie ry nie'}">
+        <input type="checkbox" ${isChecked ? 'checked' : ''} onchange="toggleGraphSeries('${graphId}', ${idx}, this.checked)">
+        <span class="legend-swatch" style="background:${color};width:10px;height:10px;border-radius:50%"></span>
+        <span>${s.label || `Reeks ${idx + 1}`}</span>
+      </label>
+    `;
+  }).join("");
+
+  container.innerHTML = `
+    <span class="graph-controls-label">Kies data vir grafiek:</span>
+    ${chipsHtml || `<span style="color:var(--muted)">Geen reekse beskikbaar nie.</span>`}
+    <button type="button" class="btn-mini" onclick="setAllGraphSeries('${graphId}', true)">Alles</button>
+    <button type="button" class="btn-mini" onclick="setAllGraphSeries('${graphId}', false)">Geen</button>
+  `;
+}
+
+function addLineGraph(canvasId, legendId, controlsId, labels, seriesList, unitLabel = "", defaultAll = true) {
+  const canvas = document.getElementById(canvasId);
+  if (!canvas) return;
+
+  getSelectedIndices(canvasId, seriesList, labels, defaultAll);
+  graphRegistry.set(canvasId, {
+    canvas,
+    legendId,
+    controlsId,
+    labels,
+    seriesList,
+    unitLabel,
+    defaultAll,
+    hitPoints: []
+  });
+
+  renderSeriesSelector(controlsId, canvasId, seriesList, labels, defaultAll);
+  renderGraphWithSelection(canvasId);
+}
+
+function renderGraphWithSelection(canvasId) {
+  const entry = graphRegistry.get(canvasId);
+  if (!entry) return;
+
+  const { canvas, legendId, controlsId, labels, seriesList, unitLabel, defaultAll } = entry;
+  const legendEl = document.getElementById(legendId);
+  const selectedIndices = getSelectedIndices(canvasId, seriesList, labels, defaultAll);
+
+  const controlsEl = document.getElementById(controlsId);
+  if (controlsEl) {
+    const boxes = controlsEl.querySelectorAll('input[type="checkbox"]');
+    boxes.forEach((box, idx) => {
+      box.checked = selectedIndices.has(idx);
+    });
+  }
+
+  const preparedSeries = seriesList
+    .map((s, idx) => {
+      if (!selectedIndices.has(idx)) return null;
+      const points = (labels || []).map((lbl, i) => {
+        const val = parseNum(s.vals ? s.vals[i] : NaN);
+        return { label: lbl, val: isNaN(val) ? null : val };
+      });
+      if (!points.some(p => p.val !== null)) return null;
+      return {
+        name: s.label || `Reeks ${idx + 1}`,
+        color: GRAPH_COLORS[idx % GRAPH_COLORS.length],
+        points
+      };
+    })
+    .filter(Boolean);
+
+  if (legendEl) {
+    legendEl.innerHTML = preparedSeries.length
+      ? preparedSeries.map(s => `
+          <span class="legend-item">
+            <span class="legend-swatch" style="background:${s.color}"></span>
+            ${s.name}
+          </span>
+        `).join("")
+      : `<span style="color:var(--muted)">Geen geselekteerde numeriese data om te plot nie.</span>`;
+  }
+
+  const dpr = window.devicePixelRatio || 1;
+  const rect = canvas.getBoundingClientRect();
+  const width = Math.max(300, rect.width || canvas.parentElement.clientWidth - 28 || 600);
+  const height = rect.height || (canvas.classList.contains("tall") ? 360 : 270);
+
+  canvas.width = Math.round(width * dpr);
+  canvas.height = Math.round(height * dpr);
+
+  const ctx = canvas.getContext("2d");
+  ctx.scale(dpr, dpr);
+  ctx.clearRect(0, 0, width, height);
+  const css = getComputedStyle(document.documentElement);
+  const chart = (name) => css.getPropertyValue(name).trim();
+
+  if (!labels.length || !preparedSeries.length) {
+    ctx.fillStyle = chart("--chart-empty");
+    ctx.font = "13px sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText("Kies een of meer datareekse hierbo met numeriese waardes om die grafiek te sien.", width / 2, height / 2);
+    entry.hitPoints = [];
+    return;
+  }
+
+  const allVals = preparedSeries.flatMap(s => s.points.map(p => p.val).filter(v => v !== null));
+  let minVal = Math.min(...allVals);
+  let maxVal = Math.max(...allVals);
+
+  if (minVal === maxVal) {
+    minVal = minVal > 0 ? minVal * 0.9 : minVal - 1;
+    maxVal = maxVal > 0 ? maxVal * 1.1 : maxVal + 1;
+  } else {
+    const pad = (maxVal - minVal) * 0.08;
+    minVal -= pad;
+    maxVal += pad;
+  }
+
+  const padLeft = 52;
+  const padRight = 20;
+  const padTop = 18;
+  const padBottom = 42;
+  const plotW = Math.max(40, width - padLeft - padRight);
+  const plotH = Math.max(40, height - padTop - padBottom);
+
+  const getX = (idx) => {
+    if (labels.length === 1) return padLeft + plotW / 2;
+    return padLeft + (idx / (labels.length - 1)) * plotW;
+  };
+  const getY = (val) => {
+    return padTop + plotH - ((val - minVal) / (maxVal - minVal)) * plotH;
+  };
+
+  const ticks = 5;
+  ctx.font = "11px sans-serif";
+  ctx.textAlign = "right";
+  ctx.textBaseline = "middle";
+  for (let t = 0; t <= ticks; t++) {
+    const ratio = t / ticks;
+    const yVal = minVal + ratio * (maxVal - minVal);
+    const yPos = padTop + plotH - ratio * plotH;
+
+    ctx.strokeStyle = chart("--chart-grid");
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(padLeft, yPos);
+    ctx.lineTo(padLeft + plotW, yPos);
+    ctx.stroke();
+
+    ctx.fillStyle = chart("--chart-label");
+    const formatted = Math.abs(yVal) >= 100 ? yVal.toFixed(0) : yVal.toFixed(1);
+    ctx.fillText(formatted, padLeft - 8, yPos);
+  }
+
+  ctx.textAlign = "center";
+  ctx.textBaseline = "top";
+  const stepSkip = Math.ceil(labels.length / 10);
+  labels.forEach((lbl, idx) => {
+    if (idx % stepSkip !== 0 && idx !== labels.length - 1) return;
+    const xPos = getX(idx);
+    ctx.fillStyle = chart("--chart-label");
+    ctx.fillText(lbl, xPos, padTop + plotH + 10);
+  });
+
+  ctx.strokeStyle = chart("--chart-axis");
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  ctx.moveTo(padLeft, padTop);
+  ctx.lineTo(padLeft, padTop + plotH);
+  ctx.lineTo(padLeft + plotW, padTop + plotH);
+  ctx.stroke();
+
+  const hitPoints = [];
+  preparedSeries.forEach(series => {
+    ctx.strokeStyle = series.color;
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+
+    let started = false;
+    series.points.forEach((pt, idx) => {
+      if (pt.val === null) {
+        started = false;
+        return;
+      }
+      const x = getX(idx);
+      const y = getY(pt.val);
+      if (!started) {
+        ctx.moveTo(x, y);
+        started = true;
+      } else {
+        ctx.lineTo(x, y);
+      }
+      hitPoints.push({
+        x, y,
+        seriesName: series.name,
+        color: series.color,
+        dateLabel: pt.label,
+        value: pt.val,
+        unit: unitLabel
+      });
+    });
+    ctx.stroke();
+
+    series.points.forEach((pt, idx) => {
+      if (pt.val === null) return;
+      const x = getX(idx);
+      const y = getY(pt.val);
+      ctx.fillStyle = chart("--chart-point");
+      ctx.strokeStyle = series.color;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(x, y, 3.8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    });
+  });
+
+  entry.hitPoints = hitPoints;
+  bindCanvasHover(canvas);
+}
+
+function bindCanvasHover(canvas) {
+  if (canvas.dataset.hoverBound) return;
+  canvas.dataset.hoverBound = "1";
+  const tooltip = document.getElementById("graphTooltip");
+
+  canvas.addEventListener("mousemove", (e) => {
+    const entry = graphRegistry.get(canvas.id);
+    if (!entry || !entry.hitPoints) return;
+    const rect = canvas.getBoundingClientRect();
+    const mx = e.clientX - rect.left;
+    const my = e.clientY - rect.top;
+
+    let closest = null;
+    let bestDist = 14;
+    for (const pt of entry.hitPoints) {
+      const d = Math.hypot(pt.x - mx, pt.y - my);
+      if (d < bestDist) {
+        bestDist = d;
+        closest = pt;
+      }
+    }
+
+    if (closest) {
+      tooltip.style.display = "block";
+      tooltip.style.left = `${e.clientX + 12}px`;
+      tooltip.style.top = `${e.clientY - 28}px`;
+      tooltip.innerHTML = `
+        <strong style="color:#93c5fd">${closest.seriesName}</strong><br>
+        Datum/Punt: ${closest.dateLabel}<br>
+        Waarde: <strong>${closest.value}</strong> ${closest.unit}
+      `;
+    } else {
+      tooltip.style.display = "none";
+    }
+  });
+
+  canvas.addEventListener("mouseleave", () => {
+    tooltip.style.display = "none";
+  });
+}
+
+function getCustomDataset() {
+  const yr = appData[customGraphState.year];
+  if (!yr) return { blocks: [], labels: [], rows: [], unit: "" };
+
+  const sec = customGraphState.section;
+  if (sec === "bol" || sec === "lof") {
+    const list = yr[sec] || [];
+    const idx = Math.min(customGraphState.blockIdx, Math.max(0, list.length - 1));
+    const blk = list[idx];
+    return {
+      blocks: list.map((b, i) => ({ idx: i, name: b.land || `Blok ${i + 1}` })),
+      labels: blk ? blk.dates : [],
+      rows: blk ? blk.rows : [],
+      unit: sec === "bol" ? "mm" : "cm"
+    };
+  }
+  if (sec === "weer") {
+    return {
+      blocks: [{ idx: 0, name: "Weerdata" }],
+      labels: yr.weer ? yr.weer.dates : [],
+      rows: yr.weer ? yr.weer.rows : [],
+      unit: ""
+    };
+  }
+  if (sec === "uieloop") {
+    const list = yr.uieloop || [];
+    const idx = Math.min(customGraphState.blockIdx, Math.max(0, list.length - 1));
+    const u = list[idx];
+    return {
+      blocks: list.map((item, i) => ({ idx: i, name: item.landNommer || `LU ${i + 1}` })),
+      labels: u && u.ekstraWeer ? u.ekstraWeer.dates : [],
+      rows: u && u.ekstraWeer ? u.ekstraWeer.rows : [],
+      unit: ""
+    };
+  }
+  if (sec === "water") {
+    const w = (yr.ekstra && yr.ekstra.water) || [];
+    return {
+      blocks: [{ idx: 0, name: "Daaglikse Watergebruik" }],
+      labels: w.map(item => item.datum || "Dag"),
+      rows: w.length ? [{ label: "Watergebruik", vals: w.map(item => item.val) }] : [],
+      unit: ""
+    };
+  }
+  if (sec === "vrot") {
+    const v = (yr.ekstra && yr.ekstra.vrot) || [];
+    return {
+      blocks: [{ idx: 0, name: "Vrot Lof & Saadkop" }],
+      labels: v.map(item => `Monster ${item.monster}`),
+      rows: v.length
+        ? [
+            { label: "Bruin Lof", vals: v.map(item => item.bruin) },
+            { label: "Saadkop", vals: v.map(item => item.saadkop) }
+          ]
+        : [],
+      unit: ""
+    };
+  }
+  return { blocks: [], labels: [], rows: [], unit: "" };
+}
+
+function toggleCustomDate(dateIdx, checked) {
+  const ds = getCustomDataset();
+  if (!customGraphState.selectedDates) {
+    customGraphState.selectedDates = new Set(ds.labels.map((_, i) => i));
+  }
+  if (checked) customGraphState.selectedDates.add(dateIdx);
+  else customGraphState.selectedDates.delete(dateIdx);
+  renderCustomGraphOnly();
+}
+
+function setAllCustomDates(selectAll) {
+  const ds = getCustomDataset();
+  customGraphState.selectedDates = selectAll
+    ? new Set(ds.labels.map((_, i) => i))
+    : new Set();
+  renderCustomDateChips();
+  renderCustomGraphOnly();
+}
+
+function renderCustomDateChips() {
+  const container = document.getElementById("customDateControls");
+  if (!container) return;
+  const ds = getCustomDataset();
+  if (!customGraphState.selectedDates) {
+    customGraphState.selectedDates = new Set(ds.labels.map((_, i) => i));
+  }
+  const chips = ds.labels.map((lbl, idx) => `
+    <label class="series-chip">
+      <input type="checkbox" ${customGraphState.selectedDates.has(idx) ? "checked" : ""} onchange="toggleCustomDate(${idx}, this.checked)">
+      <span>${lbl}</span>
+    </label>
+  `).join("");
+
+  container.innerHTML = `
+    <span class="graph-controls-label">Kies datums / punte:</span>
+    ${chips || `<span style="color:var(--muted)">Geen datums beskikbaar nie.</span>`}
+    <button type="button" class="btn-mini" onclick="setAllCustomDates(true)">Alles</button>
+    <button type="button" class="btn-mini" onclick="setAllCustomDates(false)">Geen</button>
+  `;
+}
+
+function renderCustomGraphOnly() {
+  const ds = getCustomDataset();
+  if (!customGraphState.selectedDates) {
+    customGraphState.selectedDates = new Set(ds.labels.map((_, i) => i));
+  }
+  const activeDateIndices = ds.labels
+    .map((_, i) => i)
+    .filter(i => customGraphState.selectedDates.has(i));
+
+  const filteredLabels = activeDateIndices.map(i => ds.labels[i]);
+  const filteredRows = ds.rows.map(r => ({
+    label: r.label,
+    vals: activeDateIndices.map(i => (r.vals ? r.vals[i] : ""))
+  }));
+
+  const defaultAll = customGraphState.section !== "weer" && customGraphState.section !== "uieloop";
+  addLineGraph(
+    "customGraphCanvas",
+    "customGraphLegend",
+    "customSeriesControls",
+    filteredLabels,
+    filteredRows,
+    ds.unit,
+    defaultAll
+  );
+}
+
+function renderAllVisibleGraphs() {
+  const yrData = appData[activeYear];
+  if (!yrData) return;
+
+  if (activeTab === "bol") {
+    yrData.bol.forEach((block, bIdx) => {
+      addLineGraph(
+        `bolGraph_${bIdx}`,
+        `bolLegend_${bIdx}`,
+        `bolControls_${bIdx}`,
+        block.dates,
+        block.rows,
+        "mm",
+        true
+      );
+    });
+  } else if (activeTab === "lof") {
+    yrData.lof.forEach((block, bIdx) => {
+      addLineGraph(
+        `lofGraph_${bIdx}`,
+        `lofLegend_${bIdx}`,
+        `lofControls_${bIdx}`,
+        block.dates,
+        block.rows,
+        "cm",
+        true
+      );
+    });
+  } else if (activeTab === "weer") {
+    addLineGraph(
+      "weerGraph_main",
+      "weerLegend_main",
+      "weerControls_main",
+      yrData.weer.dates,
+      yrData.weer.rows,
+      "",
+      false
+    );
+  } else if (activeTab === "uieloop") {
+    (yrData.uieloop || []).forEach((u, idx) => {
+      addLineGraph(
+        `uieloopWeerGraph_${idx}`,
+        `uieloopWeerLegend_${idx}`,
+        `uieloopWeerControls_${idx}`,
+        u.ekstraWeer.dates,
+        u.ekstraWeer.rows,
+        "",
+        false
+      );
+    });
+  } else if (activeTab === "ekstra") {
+    const ex = yrData.ekstra;
+    if (ex.water && ex.water.length) {
+      addLineGraph(
+        "waterGraph",
+        "waterLegend",
+        "waterControls",
+        ex.water.map(w => w.datum || "Dag"),
+        [{ label: "Watergebruik", vals: ex.water.map(w => w.val) }],
+        "",
+        true
+      );
+    }
+    if (ex.vrot && ex.vrot.length) {
+      addLineGraph(
+        "vrotGraph",
+        "vrotLegend",
+        "vrotControls",
+        ex.vrot.map(v => `Monster ${v.monster}`),
+        [
+          { label: "Bruin Lof", vals: ex.vrot.map(v => v.bruin) },
+          { label: "Saadkop", vals: ex.vrot.map(v => v.saadkop) }
+        ],
+        "",
+        true
+      );
+    }
+  } else if (activeTab === "custom") {
+    renderCustomDateChips();
+    renderCustomGraphOnly();
+  }
+}
+
+window.addEventListener("resize", () => {
+  clearTimeout(window._resizeTimer);
+  window._resizeTimer = setTimeout(() => {
+    graphRegistry.forEach((_, id) => renderGraphWithSelection(id));
+  }, 120);
+});
+
+function addYearSlot() {
+  const yr = prompt("Tik nuwe seisoen-jaar in (bv. 2027):");
+  if (!yr || !yr.trim()) return;
+  const clean = yr.trim();
+  if (appData[clean]) {
+    activeYear = clean;
+    render();
+    return;
+  }
+  appData[clean] = {
+    uieloop: [makeBlankUieloop("LU 1")],
+    bol: [{
+      land: "Land 1",
+      plantDate: "",
+      dates: ["Week 1", "Week 2", "Week 3", "Week 4", "Week 5"],
+      rows: [{ label: "Ui 1", vals: ["", "", "", "", ""] }]
+    }],
+    lof: [{
+      land: "Land 1",
+      plantDate: "",
+      dates: ["Week 1", "Week 2", "Week 3", "Week 4"],
+      rows: [{ label: "Ui 1", vals: ["", "", "", ""] }]
+    }],
+    weer: {
+      dates: ["Week 1", "Week 2", "Week 3", "Week 4"],
+      rows: [
+        { label: "Temp Min (°C)", vals: ["", "", "", ""] },
+        { label: "Temp Max (°C)", vals: ["", "", "", ""] },
+        { label: "Temp Gemid. (°C)", vals: ["", "", "", ""] },
+        { label: "Reënval (mm)", vals: ["", "", "", ""] },
+        { label: "Windspoed (km/h)", vals: ["", "", "", ""] },
+        { label: "Humiditeit Gemid (%)", vals: ["", "", "", ""] },
+        { label: "Son ure", vals: ["", "", "", ""] },
+        { label: "Evapotranspirasie (mm)", vals: ["", "", "", ""] }
+      ]
+    },
+    ekstra: { stand: [], gewigte: [], water: [], vrot: [] }
+  };
+  activeYear = clean;
+  saveState();
+  render();
+}
+
+function makeBlankUieloop(name = "Nuwe Land") {
+  return {
+    landNommer: name,
+    plantDate: "",
+    standtelling: "",
+    lofgroeiData: "",
+    bolgroeiData: "",
+    onkruidbeheer: "",
+    plaagbeheer: "",
+    besproeiing: "",
+    geskatteOpbrengs: "",
+    algemeneInligting: "",
+    ekstraWeer: {
+      dates: ["Week 1", "Week 2", "Week 3", "Week 4"],
+      rows: [
+        { label: "Gemiddelde temperatuur", vals: ["", "", "", ""] },
+        { label: "Humiditeit", vals: ["", "", "", ""] },
+        { label: "Son ure", vals: ["", "", "", ""] },
+        { label: "Evapotranspirasie", vals: ["", "", "", ""] },
+        { label: "Windspoed", vals: ["", "", "", ""] }
+      ]
+    }
+  };
+}
+
+function renderYearBar() {
+  const bar = document.getElementById("yearBar");
+  const years = Object.keys(appData).sort();
+  bar.innerHTML = years.map(y => `
+    <div class="year-slot ${y === activeYear ? 'active' : ''}" onclick="activeYear='${y}'; render();">
+      📅 Seisoen ${y}
+    </div>
+  `).join("") + `<button class="add-year-btn" onclick="addYearSlot()">+ Voeg Jaar-gleuf By</button>`;
+}
+
+function renderSubTabs() {
+  const tabs = [
+    { id: "uieloop", label: "📋 Uieloop Templaat (LU 1 & LU 2)" },
+    { id: "bol", label: "🧅 Bolgroottes (mm)" },
+    { id: "lof", label: "🌱 Loflengtes (cm)" },
+    { id: "weer", label: "🌦️ Belangrike Weerdata" },
+    { id: "ekstra", label: "📊 Stand, Gewigte, Water & Vrot" },
+    { id: "custom", label: "📈 Pasgemaakte Grafiek" }
+  ];
+  document.getElementById("subTabs").innerHTML = tabs.map(t => `
+    <button class="sub-tab ${activeTab === t.id ? 'active' : ''}" onclick="activeTab='${t.id}'; render();">
+      ${t.label}
+    </button>
+  `).join("");
+}
+
+function render() {
+  renderYearBar();
+  renderSubTabs();
+  const area = document.getElementById("contentArea");
+  const yrData = appData[activeYear];
+
+  if (activeTab === "uieloop") {
+    if (!yrData.uieloop || yrData.uieloop.length === 0) {
+      area.innerHTML = `
+        <div class="card">
+          <p style="color:var(--muted)">Geen Uieloop-templaatblokke is nog vir ${activeYear} ingevul nie.</p>
+          <button class="btn-primary" onclick="addUieloopBlock()">+ Voeg Uieloop Land-templaat By</button>
+        </div>`;
+      return;
+    }
+    area.innerHTML = yrData.uieloop.map((u, idx) => `
+      <div class="card">
+        <div class="card-header">
+          <h2>Uieloop Templaat — ${u.landNommer || 'Land'} (${activeYear})</h2>
+          <button class="btn-danger" onclick="removeUieloopBlock(${idx})">Verwyder Land-templaat</button>
+        </div>
+        <div class="uieloop-grid">
+          <div>
+            <div class="two-col">
+              <div class="field-group">
+                <label>Land nommer:</label>
+                <input value="${u.landNommer}" onchange="appData[activeYear].uieloop[${idx}].landNommer=this.value; saveState(); render();">
+              </div>
+              <div class="field-group">
+                <label>Plantdatum:</label>
+                <input type="date" value="${u.plantDate || ''}" onchange="appData[activeYear].uieloop[${idx}].plantDate=this.value; saveState();">
+              </div>
+            </div>
+            <div class="two-col">
+              <div class="field-group">
+                <label>% Standtelling:</label>
+                <input value="${u.standtelling}" onchange="appData[activeYear].uieloop[${idx}].standtelling=this.value; saveState();">
+              </div>
+              <div class="field-group">
+                <label>Geskatte ton/ha:</label>
+                <input value="${u.geskatteOpbrengs}" onchange="appData[activeYear].uieloop[${idx}].geskatteOpbrengs=this.value; saveState();">
+              </div>
+            </div>
+            <div class="two-col">
+              <div class="field-group">
+                <label>Lofgroei Data (indien beskikbaar):</label>
+                <textarea onchange="appData[activeYear].uieloop[${idx}].lofgroeiData=this.value; saveState();">${u.lofgroeiData}</textarea>
+              </div>
+              <div class="field-group">
+                <label>Gemiddelde Bolgroei Grootte:</label>
+                <textarea onchange="appData[activeYear].uieloop[${idx}].bolgroeiData=this.value; saveState();">${u.bolgroeiData}</textarea>
+              </div>
+            </div>
+            <div class="two-col">
+              <div class="field-group">
+                <label>Onkruidbeheerstrategie:</label>
+                <textarea onchange="appData[activeYear].uieloop[${idx}].onkruidbeheer=this.value; saveState();">${u.onkruidbeheer}</textarea>
+              </div>
+              <div class="field-group">
+                <label>Plaagbeheer:</label>
+                <textarea onchange="appData[activeYear].uieloop[${idx}].plaagbeheer=this.value; saveState();">${u.plaagbeheer}</textarea>
+              </div>
+            </div>
+            <div class="field-group">
+              <label>Besproeiingstrategie (bv. Swaar vs Sand Grond):</label>
+              <textarea style="min-height:92px" onchange="appData[activeYear].uieloop[${idx}].besproeiing=this.value; saveState();">${u.besproeiing}</textarea>
+            </div>
+            <div class="field-group">
+              <label>Algemene inligting (bv. Bestuur van swak kolle):</label>
+              <textarea onchange="appData[activeYear].uieloop[${idx}].algemeneInligting=this.value; saveState();">${u.algemeneInligting}</textarea>
+            </div>
+          </div>
+
+          <div>
+            <div class="card-header" style="margin-bottom:10px">
+              <h2 style="font-size:0.98rem">Ekstra Weer Data (${u.landNommer})</h2>
+              <button class="btn-outline" onclick="addUieloopWeatherDate(${idx})">+ Datum</button>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Weer-parameter</th>
+                    ${u.ekstraWeer.dates.map((d, cIdx) => `<th><input value="${d}" onchange="appData[activeYear].uieloop[${idx}].ekstraWeer.dates[${cIdx}]=this.value; saveState(); renderAllVisibleGraphs();"></th>`).join("")}
+                  </tr>
+                </thead>
+                <tbody>
+                  ${u.ekstraWeer.rows.map((r, rIdx) => `
+                    <tr>
+                      <td>${r.label}</td>
+                      ${u.ekstraWeer.dates.map((_, cIdx) => `
+                        <td><input value="${r.vals[cIdx] ?? ''}" onchange="appData[activeYear].uieloop[${idx}].ekstraWeer.rows[${rIdx}].vals[${cIdx}]=this.value; saveState(); renderAllVisibleGraphs();"></td>
+                      `).join("")}
+                    </tr>
+                  `).join("")}
+                </tbody>
+              </table>
+            </div>
+
+            <div class="graph-box">
+              <div class="graph-title"><span>📈 Lyngrafiek — Ekstra Weer (${u.landNommer})</span></div>
+              <div id="uieloopWeerControls_${idx}" class="graph-controls"></div>
+              <canvas id="uieloopWeerGraph_${idx}" class="line-graph"></canvas>
+              <div id="uieloopWeerLegend_${idx}" class="graph-legend"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    `).join("") + `<button class="btn-primary" onclick="addUieloopBlock()">+ Voeg Nog 'n Land-templaat By (${activeYear})</button>`;
+  }
+
+  else if (activeTab === "bol") {
+    area.innerHTML = yrData.bol.map((block, bIdx) => {
+      const colAvgs = block.dates.map((_, cIdx) => {
+        const nums = numVals(block.rows.map(r => r.vals[cIdx]));
+        return nums.length ? (nums.reduce((a, b) => a + b, 0) / nums.length).toFixed(2) : "-";
+      });
+      return `
+        <div class="card">
+          <div class="card-header">
+            <div class="meta-row">
+              <label>Land / Blok:</label>
+              <input value="${block.land}" onchange="updateBlockMeta('bol', ${bIdx}, 'land', this.value)">
+              <label>Plantdatum:</label>
+              <input type="date" value="${block.plantDate || ''}" onchange="updateBlockMeta('bol', ${bIdx}, 'plantDate', this.value)">
+            </div>
+            <button class="btn-danger" onclick="removeBlock('bol', ${bIdx})">Verwyder Blok</button>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Nommer Ui</th>
+                  ${block.dates.map((d, cIdx) => `<th><input value="${d}" onchange="updateDate('bol', ${bIdx}, ${cIdx}, this.value)"></th>`).join("")}
+                  <th>Totale Groei (mm)</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody>
+                ${block.rows.map((r, rIdx) => {
+                  const nums = numVals(r.vals);
+                  const growth = nums.length >= 2 ? (nums[nums.length - 1] - nums[0]).toFixed(1) : "-";
+                  return `
+                    <tr>
+                      <td><input style="text-align:left;font-weight:600" value="${r.label}" onchange="updateRowLabel('bol', ${bIdx}, ${rIdx}, this.value)"></td>
+                      ${block.dates.map((_, cIdx) => `
+                        <td><input value="${r.vals[cIdx] ?? ''}" placeholder="-" onchange="updateCell('bol', ${bIdx}, ${rIdx}, ${cIdx}, this.value)"></td>
+                      `).join("")}
+                      <td class="calc-cell">${growth}</td>
+                      <td><button class="btn-danger" onclick="removeRow('bol', ${bIdx}, ${rIdx})">✕</button></td>
+                    </tr>`;
+                }).join("")}
+                <tr class="avg-row">
+                  <td>Gemiddeld (mm)</td>
+                  ${colAvgs.map(a => `<td>${a}</td>`).join("")}
+                  <td>-</td>
+                  <td></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="toolbar">
+            <button class="btn-outline" onclick="addRow('bol', ${bIdx})">+ Voeg Ui By</button>
+            <button class="btn-outline" onclick="addDateCol('bol', ${bIdx})">+ Voeg Datum By</button>
+          </div>
+          <div class="graph-box">
+            <div class="graph-title"><span>📈 Bolgrootte Lyngrafiek (mm) — ${block.land}</span></div>
+            <div id="bolControls_${bIdx}" class="graph-controls"></div>
+            <canvas id="bolGraph_${bIdx}" class="line-graph"></canvas>
+            <div id="bolLegend_${bIdx}" class="graph-legend"></div>
+          </div>
+        </div>`;
+    }).join("") + `<button class="btn-primary" onclick="addBlock('bol')">+ Voeg Nuwe Land / Blok By (${activeYear})</button>`;
+  }
+
+  else if (activeTab === "lof") {
+    area.innerHTML = yrData.lof.map((block, bIdx) => {
+      return `
+        <div class="card">
+          <div class="card-header">
+            <div class="meta-row">
+              <label>Land / Blok:</label>
+              <input value="${block.land}" onchange="updateBlockMeta('lof', ${bIdx}, 'land', this.value)">
+              <label>Plantdatum:</label>
+              <input type="date" value="${block.plantDate || ''}" onchange="updateBlockMeta('lof', ${bIdx}, 'plantDate', this.value)">
+            </div>
+            <button class="btn-danger" onclick="removeBlock('lof', ${bIdx})">Verwyder Blok</button>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Monster / Land</th>
+                  ${block.dates.map((d, cIdx) => `<th><input value="${d}" onchange="updateDate('lof', ${bIdx}, ${cIdx}, this.value)"></th>`).join("")}
+                  <th>Totale Lengte (cm)</th>
+                  <th>Gemid. / Meting</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody>
+                ${block.rows.map((r, rIdx) => {
+                  const nums = numVals(r.vals);
+                  const total = nums.length ? nums.reduce((a, b) => a + b, 0).toFixed(1) : "-";
+                  const avg = nums.length ? (nums.reduce((a, b) => a + b, 0) / nums.length).toFixed(2) : "-";
+                  return `
+                    <tr>
+                      <td><input style="text-align:left;font-weight:600" value="${r.label}" onchange="updateRowLabel('lof', ${bIdx}, ${rIdx}, this.value)"></td>
+                      ${block.dates.map((_, cIdx) => `
+                        <td><input value="${r.vals[cIdx] ?? ''}" placeholder="-" onchange="updateCell('lof', ${bIdx}, ${rIdx}, ${cIdx}, this.value)"></td>
+                      `).join("")}
+                      <td class="calc-cell">${total}</td>
+                      <td class="calc-cell">${avg}</td>
+                      <td><button class="btn-danger" onclick="removeRow('lof', ${bIdx}, ${rIdx})">✕</button></td>
+                    </tr>`;
+                }).join("")}
+              </tbody>
+            </table>
+          </div>
+          <div class="toolbar">
+            <button class="btn-outline" onclick="addRow('lof', ${bIdx})">+ Voeg Ry By</button>
+            <button class="btn-outline" onclick="addDateCol('lof', ${bIdx})">+ Voeg Datum By</button>
+          </div>
+          <div class="graph-box">
+            <div class="graph-title"><span>📈 Loflengte Lyngrafiek (cm) — ${block.land}</span></div>
+            <div id="lofControls_${bIdx}" class="graph-controls"></div>
+            <canvas id="lofGraph_${bIdx}" class="line-graph"></canvas>
+            <div id="lofLegend_${bIdx}" class="graph-legend"></div>
+          </div>
+        </div>`;
+    }).join("") + `<button class="btn-primary" onclick="addBlock('lof')">+ Voeg Nuwe Loflengte-blok By (${activeYear})</button>`;
+  }
+
+  else if (activeTab === "weer") {
+    const w = yrData.weer;
+    area.innerHTML = `
+      <div class="card">
+        <div class="card-header">
+          <h2>Weerdata — Seisoen ${activeYear}</h2>
+          <div class="toolbar" style="margin:0">
+            <button class="btn-outline" onclick="addWeatherRow()">+ Voeg Weer-parameter By</button>
+            <button class="btn-outline" onclick="addWeatherDate()">+ Voeg Datum By</button>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Parameter</th>
+                ${w.dates.map((d, cIdx) => `<th><input value="${d}" onchange="updateWeatherDate(${cIdx}, this.value)"></th>`).join("")}
+                <th></th>
+              </tr>
+            </thead>
+            <tbody>
+              ${w.rows.map((r, rIdx) => `
+                <tr>
+                  <td><input style="text-align:left;font-weight:600" value="${r.label}" onchange="updateWeatherLabel(${rIdx}, this.value)"></td>
+                  ${w.dates.map((_, cIdx) => `
+                    <td><input value="${r.vals[cIdx] ?? ''}" placeholder="-" onchange="updateWeatherCell(${rIdx}, ${cIdx}, this.value)"></td>
+                  `).join("")}
+                  <td><button class="btn-danger" onclick="removeWeatherRow(${rIdx})">✕</button></td>
+                </tr>
+              `).join("")}
+            </tbody>
+          </table>
+        </div>
+        <div class="graph-box">
+          <div class="graph-title"><span>📈 Weerdata Lyngrafiek — Seisoen ${activeYear}</span></div>
+          <div id="weerControls_main" class="graph-controls"></div>
+          <canvas id="weerGraph_main" class="line-graph"></canvas>
+          <div id="weerLegend_main" class="graph-legend"></div>
+        </div>
+      </div>`;
+  }
+
+  else if (activeTab === "ekstra") {
+    const ex = yrData.ekstra;
+    area.innerHTML = `
+      <div class="card">
+        <div class="card-header">
+          <h2>Stand Toetse (${activeYear})</h2>
+          <button class="btn-outline" onclick="addStandRow()">+ Voeg Stand-toets By</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Land</th><th>Toets Nr</th><th>Uit Totaal</th><th>Getel</th><th>% Stand</th><th></th></tr></thead>
+            <tbody>
+              ${ex.stand.map((s, i) => `
+                <tr>
+                  <td><input value="${s.land}" onchange="appData[activeYear].ekstra.stand[${i}].land=this.value; saveState();"></td>
+                  <td><input type="number" value="${s.toets}" onchange="appData[activeYear].ekstra.stand[${i}].toets=+this.value; saveState();"></td>
+                  <td><input type="number" value="${s.uit}" onchange="appData[activeYear].ekstra.stand[${i}].uit=+this.value; saveState(); render();"></td>
+                  <td><input type="number" value="${s.getal}" onchange="appData[activeYear].ekstra.stand[${i}].getal=+this.value; saveState(); render();"></td>
+                  <td class="calc-cell">${s.uit ? ((s.getal / s.uit) * 100).toFixed(1) + '%' : '-'}</td>
+                  <td><button class="btn-danger" onclick="appData[activeYear].ekstra.stand.splice(${i},1); saveState(); render();">✕</button></td>
+                </tr>`).join("") || `<tr><td colspan="6" style="text-align:center;color:var(--muted)">Geen stand-data vir ${activeYear} nie.</td></tr>`}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h2>Medium Uie Gewigte in gram (50–70mm) — (${activeYear})</h2>
+          <button class="btn-outline" onclick="addGewigRow()">+ Voeg Monster By</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Monster Nr</th><th>Land 1 (Lowwe aan)</th><th>Land 2 (Lowwe aan)</th><th>Land 1 (Lowwe af)</th><th>Land 2 (Lowwe af)</th><th></th></tr></thead>
+            <tbody>
+              ${ex.gewigte.map((g, i) => `
+                <tr>
+                  <td>${g.nr}</td>
+                  <td><input value="${g.l1_aan}" onchange="appData[activeYear].ekstra.gewigte[${i}].l1_aan=this.value; saveState();"></td>
+                  <td><input value="${g.l2_aan}" onchange="appData[activeYear].ekstra.gewigte[${i}].l2_aan=this.value; saveState();"></td>
+                  <td><input value="${g.l1_af}" onchange="appData[activeYear].ekstra.gewigte[${i}].l1_af=this.value; saveState();"></td>
+                  <td><input value="${g.l2_af}" onchange="appData[activeYear].ekstra.gewigte[${i}].l2_af=this.value; saveState();"></td>
+                  <td><button class="btn-danger" onclick="appData[activeYear].ekstra.gewigte.splice(${i},1); saveState(); render();">✕</button></td>
+                </tr>`).join("") || `<tr><td colspan="6" style="text-align:center;color:var(--muted)">Geen gewig-data vir ${activeYear} nie.</td></tr>`}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h2>Daaglikse Watergebruik (${activeYear})</h2>
+          <button class="btn-outline" onclick="addWaterRow()">+ Voeg Dag By</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Datum</th><th>Water Gebruik</th><th></th></tr></thead>
+            <tbody>
+              ${ex.water.map((w, i) => `
+                <tr>
+                  <td><input value="${w.datum}" onchange="appData[activeYear].ekstra.water[${i}].datum=this.value; saveState(); renderAllVisibleGraphs();"></td>
+                  <td><input value="${w.val}" onchange="appData[activeYear].ekstra.water[${i}].val=this.value; saveState(); renderAllVisibleGraphs();"></td>
+                  <td><button class="btn-danger" onclick="appData[activeYear].ekstra.water.splice(${i},1); saveState(); render();">✕</button></td>
+                </tr>`).join("") || `<tr><td colspan="3" style="text-align:center;color:var(--muted)">Geen water-data vir ${activeYear} nie.</td></tr>`}
+            </tbody>
+          </table>
+        </div>
+        ${ex.water.length ? `
+          <div class="graph-box">
+            <div class="graph-title"><span>📈 Daaglikse Watergebruik Lyngrafiek (${activeYear})</span></div>
+            <div id="waterControls" class="graph-controls"></div>
+            <canvas id="waterGraph" class="line-graph"></canvas>
+            <div id="waterLegend" class="graph-legend"></div>
+          </div>` : ""}
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h2>Vrot Lof & Saadkop per m³ (${activeYear})</h2>
+          <button class="btn-outline" onclick="addVrotRow()">+ Voeg Monster By</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Monster</th><th>Bruin Lof</th><th>Saadkop</th><th></th></tr></thead>
+            <tbody>
+              ${ex.vrot.map((v, i) => `
+                <tr>
+                  <td>${v.monster}</td>
+                  <td><input value="${v.bruin}" onchange="appData[activeYear].ekstra.vrot[${i}].bruin=this.value; saveState(); renderAllVisibleGraphs();"></td>
+                  <td><input value="${v.saadkop}" onchange="appData[activeYear].ekstra.vrot[${i}].saadkop=this.value; saveState(); renderAllVisibleGraphs();"></td>
+                  <td><button class="btn-danger" onclick="appData[activeYear].ekstra.vrot.splice(${i},1); saveState(); render();">✕</button></td>
+                </tr>`).join("") || `<tr><td colspan="4" style="text-align:center;color:var(--muted)">Geen vrot/saadkop-data vir ${activeYear} nie.</td></tr>`}
+            </tbody>
+          </table>
+        </div>
+        ${ex.vrot.length ? `
+          <div class="graph-box">
+            <div class="graph-title"><span>📈 Vrot Lof & Saadkop Lyngrafiek (${activeYear})</span></div>
+            <div id="vrotControls" class="graph-controls"></div>
+            <canvas id="vrotGraph" class="line-graph"></canvas>
+            <div id="vrotLegend" class="graph-legend"></div>
+          </div>` : ""}
+      </div>
+    `;
+  }
+
+  else if (activeTab === "custom") {
+    const years = Object.keys(appData).sort();
+    if (!appData[customGraphState.year]) customGraphState.year = activeYear;
+    const ds = getCustomDataset();
+    const sections = [
+      { id: "bol", label: "🧅 Bolgroottes (mm)" },
+      { id: "lof", label: "🌱 Loflengtes (cm)" },
+      { id: "weer", label: "🌦️ Belangrike Weerdata" },
+      { id: "uieloop", label: "📋 Uieloop Ekstra Weer" },
+      { id: "water", label: "💧 Daaglikse Watergebruik" },
+      { id: "vrot", label: "🦠 Vrot Lof & Saadkop" }
+    ];
+
+    area.innerHTML = `
+      <div class="card">
+        <div class="card-header">
+          <h2>📈 Pasgemaakte Grafiek Bouer</h2>
+        </div>
+
+        <div class="three-col">
+          <div class="field-group">
+            <label>1. Kies Seisoen (Jaar):</label>
+            <select onchange="customGraphState.year=this.value; customGraphState.blockIdx=0; customGraphState.selectedDates=null; graphSelectionState.delete('customGraphCanvas'); render();">
+              ${years.map(y => `<option value="${y}" ${y === customGraphState.year ? "selected" : ""}>Seisoen ${y}</option>`).join("")}
+            </select>
+          </div>
+
+          <div class="field-group">
+            <label>2. Kies Afdeling / Databron:</label>
+            <select onchange="customGraphState.section=this.value; customGraphState.blockIdx=0; customGraphState.selectedDates=null; graphSelectionState.delete('customGraphCanvas'); render();">
+              ${sections.map(s => `<option value="${s.id}" ${s.id === customGraphState.section ? "selected" : ""}>${s.label}</option>`).join("")}
+            </select>
+          </div>
+
+          <div class="field-group">
+            <label>3. Kies Blok / Land:</label>
+            <select ${ds.blocks.length <= 1 ? "disabled" : ""} onchange="customGraphState.blockIdx=+this.value; customGraphState.selectedDates=null; graphSelectionState.delete('customGraphCanvas'); render();">
+              ${ds.blocks.length
+                ? ds.blocks.map(b => `<option value="${b.idx}" ${b.idx === customGraphState.blockIdx ? "selected" : ""}>${b.name}</option>`).join("")
+                : `<option>Geen blokke in hierdie afdeling nie</option>`}
+            </select>
+          </div>
+        </div>
+
+        <div class="graph-box" style="margin-top:8px">
+          <div class="graph-title">
+            <span>Pasgemaakte Lyngrafiek — Seisoen ${customGraphState.year}</span>
+          </div>
+          <div id="customSeriesControls" class="graph-controls"></div>
+          <div id="customDateControls" class="graph-controls"></div>
+          <canvas id="customGraphCanvas" class="line-graph tall"></canvas>
+          <div id="customGraphLegend" class="graph-legend"></div>
+        </div>
+      </div>
+    `;
+  }
+
+  requestAnimationFrame(renderAllVisibleGraphs);
+}
+
+function addUieloopBlock() {
+  if (!appData[activeYear].uieloop) appData[activeYear].uieloop = [];
+  appData[activeYear].uieloop.push(makeBlankUieloop(`LU ${appData[activeYear].uieloop.length + 1}`));
+  saveState(); render();
+}
+function removeUieloopBlock(idx) {
+  if (confirm("Verwyder hierdie Uieloop land-templaat?")) {
+    appData[activeYear].uieloop.splice(idx, 1);
+    saveState(); render();
+  }
+}
+function addUieloopWeatherDate(idx) {
+  const d = prompt("Voeg nuwe weer-datum by (bv. 15 Dec):");
+  if (!d) return;
+  const ew = appData[activeYear].uieloop[idx].ekstraWeer;
+  ew.dates.push(d);
+  ew.rows.forEach(r => r.vals.push(""));
+  saveState(); render();
+}
+
+function updateBlockMeta(type, bIdx, key, val) { appData[activeYear][type][bIdx][key] = val; saveState(); }
+function updateDate(type, bIdx, cIdx, val) { appData[activeYear][type][bIdx].dates[cIdx] = val; saveState(); renderAllVisibleGraphs(); }
+function updateRowLabel(type, bIdx, rIdx, val) { appData[activeYear][type][bIdx].rows[rIdx].label = val; saveState(); renderAllVisibleGraphs(); }
+function updateCell(type, bIdx, rIdx, cIdx, val) { appData[activeYear][type][bIdx].rows[rIdx].vals[cIdx] = val; saveState(); render(); }
+
+function addRow(type, bIdx) {
+  const b = appData[activeYear][type][bIdx];
+  b.rows.push({ label: `Ui ${b.rows.length + 1}`, vals: b.dates.map(() => "") });
+  saveState(); render();
+}
+function removeRow(type, bIdx, rIdx) {
+  appData[activeYear][type][bIdx].rows.splice(rIdx, 1);
+  saveState(); render();
+}
+function addDateCol(type, bIdx) {
+  const d = prompt("Voer nuwe datum in (bv. 28 Dec):");
+  if (!d) return;
+  const b = appData[activeYear][type][bIdx];
+  b.dates.push(d);
+  b.rows.forEach(r => r.vals.push(""));
+  saveState(); render();
+}
+function addBlock(type) {
+  const land = prompt("Naam van Land / Blok (bv. Land 3):");
+  if (!land) return;
+  const ref = appData[activeYear][type][0];
+  const dates = ref ? [...ref.dates] : ["Week 1", "Week 2", "Week 3", "Week 4"];
+  appData[activeYear][type].push({
+    land,
+    plantDate: "",
+    dates,
+    rows: [{ label: "Ui 1", vals: dates.map(() => "") }]
+  });
+  saveState(); render();
+}
+function removeBlock(type, bIdx) {
+  if (confirm("Verwyder hierdie hele blok?")) {
+    appData[activeYear][type].splice(bIdx, 1);
+    saveState(); render();
+  }
+}
+
+function updateWeatherDate(cIdx, val) { appData[activeYear].weer.dates[cIdx] = val; saveState(); renderAllVisibleGraphs(); }
+function updateWeatherLabel(rIdx, val) { appData[activeYear].weer.rows[rIdx].label = val; saveState(); renderAllVisibleGraphs(); }
+function updateWeatherCell(rIdx, cIdx, val) { appData[activeYear].weer.rows[rIdx].vals[cIdx] = val; saveState(); renderAllVisibleGraphs(); }
+function addWeatherDate() {
+  const d = prompt("Nuwe weer-datum (bv. 28 Dec):");
+  if (!d) return;
+  appData[activeYear].weer.dates.push(d);
+  appData[activeYear].weer.rows.forEach(r => r.vals.push(""));
+  saveState(); render();
+}
+function addWeatherRow() {
+  const lbl = prompt("Nuwe weer-parameter (bv. Grondvog %):");
+  if (!lbl) return;
+  const len = appData[activeYear].weer.dates.length;
+  appData[activeYear].weer.rows.push({ label: lbl, vals: Array(len).fill("") });
+  saveState(); render();
+}
+function removeWeatherRow(rIdx) { appData[activeYear].weer.rows.splice(rIdx, 1); saveState(); render(); }
+
+function addStandRow() {
+  appData[activeYear].ekstra.stand.push({ land: "Land 1", toets: appData[activeYear].ekstra.stand.length + 1, uit: 140, getal: 0 });
+  saveState(); render();
+}
+function addGewigRow() {
+  appData[activeYear].ekstra.gewigte.push({ nr: appData[activeYear].ekstra.gewigte.length + 1, l1_aan: "", l2_aan: "", l1_af: "", l2_af: "" });
+  saveState(); render();
+}
+function addWaterRow() {
+  appData[activeYear].ekstra.water.push({ datum: "", val: "" });
+  saveState(); render();
+}
+function addVrotRow() {
+  appData[activeYear].ekstra.vrot.push({ monster: appData[activeYear].ekstra.vrot.length + 1, bruin: 0, saadkop: 0 });
+  saveState(); render();
+}
+
+function exportCSV() {
+  const yr = appData[activeYear];
+  let lines = [`SEISOEN ${activeYear} — DE KEUR UIE DATA`];
+  (yr.uieloop || []).forEach(u => {
+    lines.push(`\n--- UIELOOP TEMPLAAT (${u.landNommer}) ---`);
+    lines.push(`Plantdatum,${u.plantDate || ""}`);
+    lines.push(`Standtelling,${u.standtelling || ""}`);
+    lines.push(`Geskatte ton/ha,${u.geskatteOpbrengs || ""}`);
+    lines.push(`Onkruidbeheer,"${(u.onkruidbeheer || "").replace(/"/g, '""')}"`);
+    lines.push(`Plaagbeheer,"${(u.plaagbeheer || "").replace(/"/g, '""')}"`);
+    lines.push(`Besproeiing,"${(u.besproeiing || "").replace(/"/g, '""')}"`);
+    lines.push(`Algemene inligting,"${(u.algemeneInligting || "").replace(/"/g, '""')}"`);
+  });
+  lines.push("\n--- BOLGROOTTES (mm) ---");
+  yr.bol.forEach(b => {
+    lines.push(`${b.land} (Plantdatum: ${b.plantDate || 'n/a'})`);
+    lines.push(["Monster", ...b.dates].join(","));
+    b.rows.forEach(r => lines.push([r.label, ...r.vals].join(",")));
+  });
+  lines.push("\n--- LOFLENGTES (cm) ---");
+  yr.lof.forEach(b => {
+    lines.push(`${b.land} (Plantdatum: ${b.plantDate || 'n/a'})`);
+    lines.push(["Monster", ...b.dates].join(","));
+    b.rows.forEach(r => lines.push([r.label, ...r.vals].join(",")));
+  });
+  lines.push("\n--- WEERDATA ---");
+  lines.push(["Parameter", ...yr.weer.dates].join(","));
+  yr.weer.rows.forEach(r => lines.push([r.label, ...r.vals].join(",")));
+
+  const blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8;" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `De_Keur_Uie_Data_${activeYear}.csv`;
+  a.click();
+}
+
+function exportJSON() {
+  const blob = new Blob([JSON.stringify(appData, null, 2)], { type: "application/json" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `De_Keur_Uie_Alle_Jare_Rugsteun.json`;
+  a.click();
+}
+
+function importJSON(input) {
+  const file = input.files && input.files[0];
+  input.value = "";
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    let data;
+    try {
+      data = JSON.parse(reader.result);
+    } catch (e) {
+      alert("Hierdie lêer is nie 'n geldige JSON-rugsteun nie.");
+      return;
+    }
+    const years = data && typeof data === "object" && !Array.isArray(data) ? Object.keys(data) : [];
+    const valid = years.length > 0 && years.every(y => {
+      const yr = data[y];
+      return yr && typeof yr === "object" && Array.isArray(yr.bol) && Array.isArray(yr.lof) && yr.weer && yr.ekstra;
+    });
+    if (!valid) {
+      alert("Hierdie lêer lyk nie soos 'n De Keur-rugsteun nie (verwag 'n lêer van “Rugsteun Alles (JSON)”).");
+      return;
+    }
+    if (!confirm(`Vervang al die huidige data met die rugsteun (${years.length} seisoen(e): ${years.join(", ")})?`)) return;
+    years.forEach(y => {
+      const yr = data[y];
+      if (!Array.isArray(yr.uieloop)) yr.uieloop = [];
+      ["stand", "gewigte", "water", "vrot"].forEach(k => { if (!Array.isArray(yr.ekstra[k])) yr.ekstra[k] = []; });
+    });
+    appData = data;
+    const sorted = years.slice().sort();
+    activeYear = sorted[sorted.length - 1];
+    customGraphState.year = activeYear;
+    customGraphState.blockIdx = 0;
+    customGraphState.selectedDates = null;
+    graphSelectionState.clear();
+    saveState();
+    render();
+  };
+  reader.readAsText(file);
+}
+
+render();
+</script>
+
+<script>
+// ---- Light / dark mode ----
+// Stored separately from appData so it is a per-device preference and not part of backups.
+const themeMeta = document.querySelector('meta[name="theme-color"]');
+function applyTheme(theme) {
+  document.documentElement.setAttribute("data-theme", theme);
+  const btn = document.getElementById("themeBtn");
+  btn.textContent = theme === "dark" ? "☀️ Ligte Modus" : "🌙 Donker Modus";
+  btn.title = theme === "dark" ? "Skakel oor na ligte modus" : "Skakel oor na donker modus";
+  if (themeMeta) themeMeta.setAttribute("content", theme === "dark" ? "#1f4e2c" : "#2e6f40");
+  // Graphs are drawn on canvas, so redraw them with the new colours.
+  if (typeof graphRegistry !== "undefined") graphRegistry.forEach((_, id) => renderGraphWithSelection(id));
+}
+function toggleTheme() {
+  const next = document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark";
+  try { localStorage.setItem("deKeurTema", next); } catch (e) {}
+  applyTheme(next);
+}
+applyTheme(document.documentElement.getAttribute("data-theme") || "light");
+// Follow the computer's light/dark setting until a choice is made with the button.
+if (window.matchMedia) {
+  window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", (e) => {
+    let saved = null;
+    try { saved = localStorage.getItem("deKeurTema"); } catch (err) {}
+    if (saved !== "dark" && saved !== "light") applyTheme(e.matches ? "dark" : "light");
+  });
+}
+
+// ---- Installable desktop app (PWA) ----
+let deferredInstallPrompt = null;
+const isStandalone = () =>
+  window.matchMedia("(display-mode: standalone)").matches ||
+  window.matchMedia("(display-mode: window-controls-overlay)").matches ||
+  window.navigator.standalone === true;
+
+const installBtn = document.getElementById("installBtn");
+// Inside the installed app there is nothing to install, so hide the button there.
+if (isStandalone()) installBtn.hidden = true;
+
+window.addEventListener("beforeinstallprompt", (e) => {
+  e.preventDefault();
+  deferredInstallPrompt = e;
+});
+
+window.addEventListener("appinstalled", () => {
+  deferredInstallPrompt = null;
+  installBtn.hidden = true;
+});
+
+function installSteps() {
+  const ua = navigator.userAgent;
+  const isIOS = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  const isAndroid = /Android/.test(ua);
+  const isFirefox = /Firefox|FxiOS/.test(ua);
+  const isEdge = /Edg\//.test(ua);
+  const isChrome = /Chrome|CriOS/.test(ua) && !isEdge;
+  const isSafari = /Safari/.test(ua) && !isChrome && !isEdge && !isFirefox;
+
+  if (isIOS) return "<p>Tik op die <b>Deel</b>-knoppie (vierkant met ’n pyltjie) onder of bo in Safari, en kies dan <b>Voeg by Tuisskerm</b> (“Add to Home Screen”).</p>";
+  if (isAndroid) return "<p>Tik op die <b>⋮</b>-kieslys bo regs in die blaaier en kies <b>Installeer toep</b> of <b>Voeg by tuisskerm</b>.</p>";
+  if (isSafari) return "<p>Kies in Safari se kieslys bo <b>Lêer → Voeg by Dock</b> (“File → Add to Dock”).</p>";
+  if (isFirefox) return "<p>Firefox op rekenaars kan nie toeps installeer nie. Maak hierdie bladsy oop in <b>Google Chrome</b> of <b>Microsoft Edge</b> en klik dan weer op <b>🖥️ Installeer Toep</b>.</p>";
+  if (isEdge || isChrome) return "<p>Klik op die <b>installeer-ikoon</b> regs in die adresbalk (’n rekenaarskerm met ’n pyltjie), of open die <b>" + (isEdge ? "…" : "⋮") + "</b>-kieslys en kies <b>" + (isEdge ? "Toeps → Installeer hierdie werf as ’n toep" : "Stoor en deel → Installeer bladsy as toep") + "</b>.</p><p>As die toep reeds geïnstalleer is, kan jy dit oopmaak vanaf die Start-kieslys, Dock of lessenaar.</p>";
+  return "<p>Gebruik die blaaier se kieslys en kies <b>Installeer toep</b> of <b>Voeg by tuisskerm</b>. Dit werk die beste in <b>Google Chrome</b> of <b>Microsoft Edge</b>.</p>";
+}
+
+async function installApp() {
+  if (deferredInstallPrompt) {
+    deferredInstallPrompt.prompt();
+    const { outcome } = await deferredInstallPrompt.userChoice;
+    deferredInstallPrompt = null;
+    if (outcome === "accepted") installBtn.hidden = true;
+    return;
+  }
+  // No one-click prompt available in this browser: show the manual steps instead.
+  const dialog = document.getElementById("installDialog");
+  document.getElementById("installSteps").innerHTML = installSteps();
+  if (dialog.showModal) dialog.showModal();
+  else alert(document.getElementById("installSteps").textContent);
+}
+
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("/sw.js").catch(() => {});
+  });
+}
+
+// Ask the browser to keep this app's saved data, so it is not cleared when disk space runs low.
+if (navigator.storage && navigator.storage.persist) {
+  navigator.storage.persisted().then(p => { if (!p) navigator.storage.persist(); }).catch(() => {});
+}
+</script>
+
+</body></html>
