@@ -1,9 +1,11 @@
 // Service worker: lets the installed De Keur app open and work fully offline.
 // Bump CACHE_VERSION whenever the cached file list changes.
-const CACHE_VERSION = "dekeur-v1";
+const CACHE_VERSION = "dekeur-v2";
 const APP_SHELL = [
   "/",
   "/manifest.webmanifest",
+  "/sync-config.js",
+  "/app-sync.js",
   "/icons/icon.svg",
   "/icons/icon-192.png",
   "/icons/icon-512.png",
@@ -33,10 +35,22 @@ self.addEventListener("fetch", (event) => {
   if (req.mode === "navigate") {
     event.respondWith(
       fetch(req)
-        .then((res) => {
+        .then(async (res) => {
           if (res.ok) {
             const copy = res.clone();
-            caches.open(CACHE_VERSION).then((cache) => cache.put("/", copy));
+            const cacheCopy = copy.clone();
+            caches.open(CACHE_VERSION).then((cache) => cache.put("/", cacheCopy));
+
+            const text = await res.clone().text();
+            if (text.includes("app-sync.js") && text.includes("sync-config.js")) {
+              return res;
+            }
+            const injected = text.replace("</body>", '<script src="/sync-config.js"></script><script src="/app-sync.js"></script></body>');
+            return new Response(injected, {
+              status: res.status,
+              statusText: res.statusText,
+              headers: res.headers
+            });
           }
           return res;
         })
