@@ -297,6 +297,18 @@
   .install-dialog h2 { margin: 0 0 10px; font-size: 1.1rem; color: var(--primary-dark); }
   .install-dialog p { margin: 0 0 10px; font-size: 0.9rem; line-height: 1.5; }
   .install-dialog .install-actions { display: flex; justify-content: flex-end; margin-top: 14px; }
+  .sync-strip {
+    padding: 8px 24px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px;
+    border-bottom: 1px solid var(--border); background: var(--surface-alt); font-size: .85rem;
+  }
+  .sync-strip strong { color: var(--primary-dark); overflow-wrap: anywhere; }
+  .sync-strip [role="status"] { color: var(--muted); }
+  .sync-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .sync-actions[hidden], .sync-field[hidden] { display: none; }
+  .sync-field { display: grid; gap: 5px; margin: 12px 0; }
+  .sync-field input { width: 100%; padding: 8px; color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: 6px; }
+  #syncAuthMessage:empty { display: none; }
+  #syncAuthMessage { padding: 8px 10px; background: var(--surface-muted); border-radius: 6px; }
 </style>
 </head>
 <body>
@@ -314,8 +326,44 @@
     <button class="btn-light" onclick="resetDefaults()">↺ Herstel Oorspronklike Data</button>
     <button class="btn-theme" id="themeBtn" onclick="toggleTheme()">🌙 Donker Modus</button>
     <button class="btn-install" id="installBtn" onclick="installApp()">🖥️ Installeer Toep</button>
+    <button class="btn-light" id="syncAccountBtn" type="button">✉️ Teken in om te sinkroniseer</button>
   </div>
 </header>
+
+<div class="sync-strip" aria-label="Sinkronisering">
+  <strong id="syncAccount">Hierdie toestel</strong>
+  <span id="syncStatus" role="status">Data bly op hierdie toestel totdat jy inteken.</span>
+  <button class="btn-mini" id="syncRetry" type="button" hidden>↻ Sinkroniseer nou</button>
+  <div class="sync-actions" id="syncSeed" hidden>
+    <button class="btn-primary" id="syncUseDevice" type="button">Gebruik toesteldata</button>
+    <button class="btn-outline" id="syncUseDefaults" type="button">Begin met voorbeelddata</button>
+  </div>
+  <div class="sync-actions" id="syncConflict" hidden>
+    <button class="btn-outline" id="syncKeepDevice" type="button">Behou toestelweergawe</button>
+    <button class="btn-outline" id="syncUseCloud" type="button">Gebruik wolkweergawe</button>
+  </div>
+</div>
+
+<dialog class="install-dialog" id="syncDialog" aria-labelledby="syncTitle">
+  <h2 id="syncTitle">✉️ Teken in by De Keur</h2>
+  <p id="syncHelp">Gebruik dieselfde e-posrekening op albei rekenaars om jou metings te deel.</p>
+  <p id="syncAuthMessage" role="status"></p>
+  <form id="syncAuthForm" method="dialog">
+    <label class="sync-field" id="syncEmailField">E-posadres
+      <input id="syncEmail" type="email" autocomplete="email" required>
+    </label>
+    <label class="sync-field" id="syncPasswordField">Wagwoord
+      <input id="syncPassword" type="password" autocomplete="current-password" required>
+    </label>
+    <div class="sync-actions">
+      <button class="btn-primary" id="syncSubmit" type="submit">Teken in</button>
+      <button class="btn-outline" id="syncSignup" type="button">Skep rekening</button>
+      <button class="btn-outline" id="syncRecover" type="button">Wagwoord vergeet?</button>
+      <button class="btn-light" id="syncBack" type="button" hidden>Terug na inteken</button>
+      <button class="btn-light" id="syncClose" type="button">Maak toe</button>
+    </div>
+  </form>
+</dialog>
 
 <dialog class="install-dialog" id="installDialog">
   <h2>🖥️ Installeer De Keur Uie</h2>
@@ -867,8 +915,15 @@ const GRAPH_COLORS = [
   "#0891b2", "#db2777", "#65a30d", "#4f46e5", "#ea580c", "#0d9488"
 ];
 
-let appData = JSON.parse(localStorage.getItem("deKeurUieData_v2")) || structuredClone(DEFAULT_DATA);
-let activeYear = "2025";
+const DEVICE_DATA_KEY = "deKeurUieData_v2";
+
+function readDeviceData() {
+  try { return JSON.parse(localStorage.getItem(DEVICE_DATA_KEY)); }
+  catch { return null; }
+}
+
+let appData = readDeviceData() || structuredClone(DEFAULT_DATA);
+let activeYear = Object.hasOwn(appData, "2025") ? "2025" : Object.keys(appData).sort().at(-1);
 let activeTab = "uieloop";
 const graphRegistry = new Map();
 const graphSelectionState = new Map();
@@ -882,11 +937,31 @@ const customGraphState = {
 };
 
 function saveState() {
-  localStorage.setItem("deKeurUieData_v2", JSON.stringify(appData));
+  try {
+    if (!window.saveLinkedData?.(appData)) localStorage.setItem(DEVICE_DATA_KEY, JSON.stringify(appData));
+  } catch {
+    alert("Kon nie data op hierdie toestel stoor nie. Maak 'n JSON-rugsteun voordat jy die toepassing toemaak.");
+    return;
+  }
   const toast = document.getElementById("toast");
   toast.classList.add("show");
   clearTimeout(window._t);
   window._t = setTimeout(() => toast.classList.remove("show"), 1400);
+}
+
+function replaceMeasurements(data) {
+  appData = structuredClone(data);
+  if (!Object.hasOwn(appData, activeYear)) activeYear = Object.keys(appData).sort().at(-1);
+  graphSelectionState.clear();
+  customGraphState.year = activeYear;
+  customGraphState.blockIdx = 0;
+  customGraphState.selectedDates = null;
+  render();
+}
+
+function escapeHTML(value) {
+  const entities = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
+  return String(value ?? "").replace(/[&<>"']/g, character => entities[character]);
 }
 
 function resetDefaults() {
@@ -976,7 +1051,7 @@ function renderSeriesSelector(controlsId, graphId, seriesList, labels, defaultAl
       <label class="series-chip" style="opacity:${hasData ? '1' : '0.55'}" title="${hasData ? 'Kies of verwyder reeks' : 'Geen numeriese data in hierdie ry nie'}">
         <input type="checkbox" ${isChecked ? 'checked' : ''} onchange="toggleGraphSeries('${graphId}', ${idx}, this.checked)">
         <span class="legend-swatch" style="background:${color};width:10px;height:10px;border-radius:50%"></span>
-        <span>${s.label || `Reeks ${idx + 1}`}</span>
+        <span>${escapeHTML(s.label || `Reeks ${idx + 1}`)}</span>
       </label>
     `;
   }).join("");
@@ -1046,7 +1121,7 @@ function renderGraphWithSelection(canvasId) {
       ? preparedSeries.map(s => `
           <span class="legend-item">
             <span class="legend-swatch" style="background:${s.color}"></span>
-            ${s.name}
+            ${escapeHTML(s.name)}
           </span>
         `).join("")
       : `<span style="color:var(--muted)">Geen geselekteerde numeriese data om te plot nie.</span>`;
@@ -1218,8 +1293,8 @@ function bindCanvasHover(canvas) {
       tooltip.style.left = `${e.clientX + 12}px`;
       tooltip.style.top = `${e.clientY - 28}px`;
       tooltip.innerHTML = `
-        <strong style="color:#93c5fd">${closest.seriesName}</strong><br>
-        Datum/Punt: ${closest.dateLabel}<br>
+        <strong style="color:#93c5fd">${escapeHTML(closest.seriesName)}</strong><br>
+        Datum/Punt: ${escapeHTML(closest.dateLabel)}<br>
         Waarde: <strong>${closest.value}</strong> ${closest.unit}
       `;
     } else {
@@ -1322,7 +1397,7 @@ function renderCustomDateChips() {
   const chips = ds.labels.map((lbl, idx) => `
     <label class="series-chip">
       <input type="checkbox" ${customGraphState.selectedDates.has(idx) ? "checked" : ""} onchange="toggleCustomDate(${idx}, this.checked)">
-      <span>${lbl}</span>
+      <span>${escapeHTML(lbl)}</span>
     </label>
   `).join("");
 
@@ -1429,7 +1504,7 @@ function renderAllVisibleGraphs() {
         "vrotGraph",
         "vrotLegend",
         "vrotControls",
-        ex.vrot.map(v => `Monster ${v.monster}`),
+        ex.vrot.map(v => `Monster ${escapeHTML(v.monster)}`),
         [
           { label: "Bruin Lof", vals: ex.vrot.map(v => v.bruin) },
           { label: "Saadkop", vals: ex.vrot.map(v => v.saadkop) }
@@ -1455,7 +1530,8 @@ function addYearSlot() {
   const yr = prompt("Tik nuwe seisoen-jaar in (bv. 2027):");
   if (!yr || !yr.trim()) return;
   const clean = yr.trim();
-  if (appData[clean]) {
+  if (["__proto__", "constructor", "prototype"].includes(clean)) return;
+  if (Object.hasOwn(appData, clean)) {
     activeYear = clean;
     render();
     return;
@@ -1523,8 +1599,8 @@ function renderYearBar() {
   const bar = document.getElementById("yearBar");
   const years = Object.keys(appData).sort();
   bar.innerHTML = years.map(y => `
-    <div class="year-slot ${y === activeYear ? 'active' : ''}" onclick="activeYear='${y}'; render();">
-      📅 Seisoen ${y}
+    <div class="year-slot ${y === activeYear ? 'active' : ''}" data-year="${escapeHTML(y)}" onclick="activeYear=this.dataset.year; render();">
+      📅 Seisoen ${escapeHTML(y)}
     </div>
   `).join("") + `<button class="add-year-btn" onclick="addYearSlot()">+ Voeg Jaar-gleuf By</button>`;
 }
@@ -1555,7 +1631,7 @@ function render() {
     if (!yrData.uieloop || yrData.uieloop.length === 0) {
       area.innerHTML = `
         <div class="card">
-          <p style="color:var(--muted)">Geen Uieloop-templaatblokke is nog vir ${activeYear} ingevul nie.</p>
+          <p style="color:var(--muted)">Geen Uieloop-templaatblokke is nog vir ${escapeHTML(activeYear)} ingevul nie.</p>
           <button class="btn-primary" onclick="addUieloopBlock()">+ Voeg Uieloop Land-templaat By</button>
         </div>`;
       return;
@@ -1563,7 +1639,7 @@ function render() {
     area.innerHTML = yrData.uieloop.map((u, idx) => `
       <div class="card">
         <div class="card-header">
-          <h2>Uieloop Templaat — ${u.landNommer || 'Land'} (${activeYear})</h2>
+          <h2>Uieloop Templaat — ${escapeHTML(u.landNommer || 'Land')} (${escapeHTML(activeYear)})</h2>
           <button class="btn-danger" onclick="removeUieloopBlock(${idx})">Verwyder Land-templaat</button>
         </div>
         <div class="uieloop-grid">
@@ -1571,56 +1647,56 @@ function render() {
             <div class="two-col">
               <div class="field-group">
                 <label>Land nommer:</label>
-                <input value="${u.landNommer}" onchange="appData[activeYear].uieloop[${idx}].landNommer=this.value; saveState(); render();">
+                <input value="${escapeHTML(u.landNommer)}" onchange="appData[activeYear].uieloop[${idx}].landNommer=this.value; saveState(); render();">
               </div>
               <div class="field-group">
                 <label>Plantdatum:</label>
-                <input type="date" value="${u.plantDate || ''}" onchange="appData[activeYear].uieloop[${idx}].plantDate=this.value; saveState();">
+                <input type="date" value="${escapeHTML(u.plantDate || '')}" onchange="appData[activeYear].uieloop[${idx}].plantDate=this.value; saveState();">
               </div>
             </div>
             <div class="two-col">
               <div class="field-group">
                 <label>% Standtelling:</label>
-                <input value="${u.standtelling}" onchange="appData[activeYear].uieloop[${idx}].standtelling=this.value; saveState();">
+                <input value="${escapeHTML(u.standtelling)}" onchange="appData[activeYear].uieloop[${idx}].standtelling=this.value; saveState();">
               </div>
               <div class="field-group">
                 <label>Geskatte ton/ha:</label>
-                <input value="${u.geskatteOpbrengs}" onchange="appData[activeYear].uieloop[${idx}].geskatteOpbrengs=this.value; saveState();">
+                <input value="${escapeHTML(u.geskatteOpbrengs)}" onchange="appData[activeYear].uieloop[${idx}].geskatteOpbrengs=this.value; saveState();">
               </div>
             </div>
             <div class="two-col">
               <div class="field-group">
                 <label>Lofgroei Data (indien beskikbaar):</label>
-                <textarea onchange="appData[activeYear].uieloop[${idx}].lofgroeiData=this.value; saveState();">${u.lofgroeiData}</textarea>
+                <textarea onchange="appData[activeYear].uieloop[${idx}].lofgroeiData=this.value; saveState();">${escapeHTML(u.lofgroeiData)}</textarea>
               </div>
               <div class="field-group">
                 <label>Gemiddelde Bolgroei Grootte:</label>
-                <textarea onchange="appData[activeYear].uieloop[${idx}].bolgroeiData=this.value; saveState();">${u.bolgroeiData}</textarea>
+                <textarea onchange="appData[activeYear].uieloop[${idx}].bolgroeiData=this.value; saveState();">${escapeHTML(u.bolgroeiData)}</textarea>
               </div>
             </div>
             <div class="two-col">
               <div class="field-group">
                 <label>Onkruidbeheerstrategie:</label>
-                <textarea onchange="appData[activeYear].uieloop[${idx}].onkruidbeheer=this.value; saveState();">${u.onkruidbeheer}</textarea>
+                <textarea onchange="appData[activeYear].uieloop[${idx}].onkruidbeheer=this.value; saveState();">${escapeHTML(u.onkruidbeheer)}</textarea>
               </div>
               <div class="field-group">
                 <label>Plaagbeheer:</label>
-                <textarea onchange="appData[activeYear].uieloop[${idx}].plaagbeheer=this.value; saveState();">${u.plaagbeheer}</textarea>
+                <textarea onchange="appData[activeYear].uieloop[${idx}].plaagbeheer=this.value; saveState();">${escapeHTML(u.plaagbeheer)}</textarea>
               </div>
             </div>
             <div class="field-group">
               <label>Besproeiingstrategie (bv. Swaar vs Sand Grond):</label>
-              <textarea style="min-height:92px" onchange="appData[activeYear].uieloop[${idx}].besproeiing=this.value; saveState();">${u.besproeiing}</textarea>
+              <textarea style="min-height:92px" onchange="appData[activeYear].uieloop[${idx}].besproeiing=this.value; saveState();">${escapeHTML(u.besproeiing)}</textarea>
             </div>
             <div class="field-group">
               <label>Algemene inligting (bv. Bestuur van swak kolle):</label>
-              <textarea onchange="appData[activeYear].uieloop[${idx}].algemeneInligting=this.value; saveState();">${u.algemeneInligting}</textarea>
+              <textarea onchange="appData[activeYear].uieloop[${idx}].algemeneInligting=this.value; saveState();">${escapeHTML(u.algemeneInligting)}</textarea>
             </div>
           </div>
 
           <div>
             <div class="card-header" style="margin-bottom:10px">
-              <h2 style="font-size:0.98rem">Ekstra Weer Data (${u.landNommer})</h2>
+              <h2 style="font-size:0.98rem">Ekstra Weer Data (${escapeHTML(u.landNommer)})</h2>
               <button class="btn-outline" onclick="addUieloopWeatherDate(${idx})">+ Datum</button>
             </div>
             <div class="table-wrap">
@@ -1628,15 +1704,15 @@ function render() {
                 <thead>
                   <tr>
                     <th>Weer-parameter</th>
-                    ${u.ekstraWeer.dates.map((d, cIdx) => `<th><input value="${d}" onchange="appData[activeYear].uieloop[${idx}].ekstraWeer.dates[${cIdx}]=this.value; saveState(); renderAllVisibleGraphs();"></th>`).join("")}
+                    ${u.ekstraWeer.dates.map((d, cIdx) => `<th><input value="${escapeHTML(d)}" onchange="appData[activeYear].uieloop[${idx}].ekstraWeer.dates[${cIdx}]=this.value; saveState(); renderAllVisibleGraphs();"></th>`).join("")}
                   </tr>
                 </thead>
                 <tbody>
                   ${u.ekstraWeer.rows.map((r, rIdx) => `
                     <tr>
-                      <td>${r.label}</td>
+                      <td>${escapeHTML(r.label)}</td>
                       ${u.ekstraWeer.dates.map((_, cIdx) => `
-                        <td><input value="${r.vals[cIdx] ?? ''}" onchange="appData[activeYear].uieloop[${idx}].ekstraWeer.rows[${rIdx}].vals[${cIdx}]=this.value; saveState(); renderAllVisibleGraphs();"></td>
+                        <td><input value="${escapeHTML(r.vals[cIdx] ?? '')}" onchange="appData[activeYear].uieloop[${idx}].ekstraWeer.rows[${rIdx}].vals[${cIdx}]=this.value; saveState(); renderAllVisibleGraphs();"></td>
                       `).join("")}
                     </tr>
                   `).join("")}
@@ -1645,7 +1721,7 @@ function render() {
             </div>
 
             <div class="graph-box">
-              <div class="graph-title"><span>📈 Lyngrafiek — Ekstra Weer (${u.landNommer})</span></div>
+              <div class="graph-title"><span>📈 Lyngrafiek — Ekstra Weer (${escapeHTML(u.landNommer)})</span></div>
               <div id="uieloopWeerControls_${idx}" class="graph-controls"></div>
               <canvas id="uieloopWeerGraph_${idx}" class="line-graph"></canvas>
               <div id="uieloopWeerLegend_${idx}" class="graph-legend"></div>
@@ -1653,7 +1729,7 @@ function render() {
           </div>
         </div>
       </div>
-    `).join("") + `<button class="btn-primary" onclick="addUieloopBlock()">+ Voeg Nog 'n Land-templaat By (${activeYear})</button>`;
+    `).join("") + `<button class="btn-primary" onclick="addUieloopBlock()">+ Voeg Nog 'n Land-templaat By (${escapeHTML(activeYear)})</button>`;
   }
 
   else if (activeTab === "bol") {
@@ -1667,9 +1743,9 @@ function render() {
           <div class="card-header">
             <div class="meta-row">
               <label>Land / Blok:</label>
-              <input value="${block.land}" onchange="updateBlockMeta('bol', ${bIdx}, 'land', this.value)">
+              <input value="${escapeHTML(block.land)}" onchange="updateBlockMeta('bol', ${bIdx}, 'land', this.value)">
               <label>Plantdatum:</label>
-              <input type="date" value="${block.plantDate || ''}" onchange="updateBlockMeta('bol', ${bIdx}, 'plantDate', this.value)">
+              <input type="date" value="${escapeHTML(block.plantDate || '')}" onchange="updateBlockMeta('bol', ${bIdx}, 'plantDate', this.value)">
             </div>
             <button class="btn-danger" onclick="removeBlock('bol', ${bIdx})">Verwyder Blok</button>
           </div>
@@ -1678,7 +1754,7 @@ function render() {
               <thead>
                 <tr>
                   <th>Nommer Ui</th>
-                  ${block.dates.map((d, cIdx) => `<th><input value="${d}" onchange="updateDate('bol', ${bIdx}, ${cIdx}, this.value)"></th>`).join("")}
+                  ${block.dates.map((d, cIdx) => `<th><input value="${escapeHTML(d)}" onchange="updateDate('bol', ${bIdx}, ${cIdx}, this.value)"></th>`).join("")}
                   <th>Totale Groei (mm)</th>
                   <th></th>
                 </tr>
@@ -1689,9 +1765,9 @@ function render() {
                   const growth = nums.length >= 2 ? (nums[nums.length - 1] - nums[0]).toFixed(1) : "-";
                   return `
                     <tr>
-                      <td><input style="text-align:left;font-weight:600" value="${r.label}" onchange="updateRowLabel('bol', ${bIdx}, ${rIdx}, this.value)"></td>
+                      <td><input style="text-align:left;font-weight:600" value="${escapeHTML(r.label)}" onchange="updateRowLabel('bol', ${bIdx}, ${rIdx}, this.value)"></td>
                       ${block.dates.map((_, cIdx) => `
-                        <td><input value="${r.vals[cIdx] ?? ''}" placeholder="-" onchange="updateCell('bol', ${bIdx}, ${rIdx}, ${cIdx}, this.value)"></td>
+                        <td><input value="${escapeHTML(r.vals[cIdx] ?? '')}" placeholder="-" onchange="updateCell('bol', ${bIdx}, ${rIdx}, ${cIdx}, this.value)"></td>
                       `).join("")}
                       <td class="calc-cell">${growth}</td>
                       <td><button class="btn-danger" onclick="removeRow('bol', ${bIdx}, ${rIdx})">✕</button></td>
@@ -1711,13 +1787,13 @@ function render() {
             <button class="btn-outline" onclick="addDateCol('bol', ${bIdx})">+ Voeg Datum By</button>
           </div>
           <div class="graph-box">
-            <div class="graph-title"><span>📈 Bolgrootte Lyngrafiek (mm) — ${block.land}</span></div>
+            <div class="graph-title"><span>📈 Bolgrootte Lyngrafiek (mm) — ${escapeHTML(block.land)}</span></div>
             <div id="bolControls_${bIdx}" class="graph-controls"></div>
             <canvas id="bolGraph_${bIdx}" class="line-graph"></canvas>
             <div id="bolLegend_${bIdx}" class="graph-legend"></div>
           </div>
         </div>`;
-    }).join("") + `<button class="btn-primary" onclick="addBlock('bol')">+ Voeg Nuwe Land / Blok By (${activeYear})</button>`;
+    }).join("") + `<button class="btn-primary" onclick="addBlock('bol')">+ Voeg Nuwe Land / Blok By (${escapeHTML(activeYear)})</button>`;
   }
 
   else if (activeTab === "lof") {
@@ -1727,9 +1803,9 @@ function render() {
           <div class="card-header">
             <div class="meta-row">
               <label>Land / Blok:</label>
-              <input value="${block.land}" onchange="updateBlockMeta('lof', ${bIdx}, 'land', this.value)">
+              <input value="${escapeHTML(block.land)}" onchange="updateBlockMeta('lof', ${bIdx}, 'land', this.value)">
               <label>Plantdatum:</label>
-              <input type="date" value="${block.plantDate || ''}" onchange="updateBlockMeta('lof', ${bIdx}, 'plantDate', this.value)">
+              <input type="date" value="${escapeHTML(block.plantDate || '')}" onchange="updateBlockMeta('lof', ${bIdx}, 'plantDate', this.value)">
             </div>
             <button class="btn-danger" onclick="removeBlock('lof', ${bIdx})">Verwyder Blok</button>
           </div>
@@ -1738,7 +1814,7 @@ function render() {
               <thead>
                 <tr>
                   <th>Monster / Land</th>
-                  ${block.dates.map((d, cIdx) => `<th><input value="${d}" onchange="updateDate('lof', ${bIdx}, ${cIdx}, this.value)"></th>`).join("")}
+                  ${block.dates.map((d, cIdx) => `<th><input value="${escapeHTML(d)}" onchange="updateDate('lof', ${bIdx}, ${cIdx}, this.value)"></th>`).join("")}
                   <th>Totale Lengte (cm)</th>
                   <th>Gemid. / Meting</th>
                   <th></th>
@@ -1751,9 +1827,9 @@ function render() {
                   const avg = nums.length ? (nums.reduce((a, b) => a + b, 0) / nums.length).toFixed(2) : "-";
                   return `
                     <tr>
-                      <td><input style="text-align:left;font-weight:600" value="${r.label}" onchange="updateRowLabel('lof', ${bIdx}, ${rIdx}, this.value)"></td>
+                      <td><input style="text-align:left;font-weight:600" value="${escapeHTML(r.label)}" onchange="updateRowLabel('lof', ${bIdx}, ${rIdx}, this.value)"></td>
                       ${block.dates.map((_, cIdx) => `
-                        <td><input value="${r.vals[cIdx] ?? ''}" placeholder="-" onchange="updateCell('lof', ${bIdx}, ${rIdx}, ${cIdx}, this.value)"></td>
+                        <td><input value="${escapeHTML(r.vals[cIdx] ?? '')}" placeholder="-" onchange="updateCell('lof', ${bIdx}, ${rIdx}, ${cIdx}, this.value)"></td>
                       `).join("")}
                       <td class="calc-cell">${total}</td>
                       <td class="calc-cell">${avg}</td>
@@ -1768,13 +1844,13 @@ function render() {
             <button class="btn-outline" onclick="addDateCol('lof', ${bIdx})">+ Voeg Datum By</button>
           </div>
           <div class="graph-box">
-            <div class="graph-title"><span>📈 Loflengte Lyngrafiek (cm) — ${block.land}</span></div>
+            <div class="graph-title"><span>📈 Loflengte Lyngrafiek (cm) — ${escapeHTML(block.land)}</span></div>
             <div id="lofControls_${bIdx}" class="graph-controls"></div>
             <canvas id="lofGraph_${bIdx}" class="line-graph"></canvas>
             <div id="lofLegend_${bIdx}" class="graph-legend"></div>
           </div>
         </div>`;
-    }).join("") + `<button class="btn-primary" onclick="addBlock('lof')">+ Voeg Nuwe Loflengte-blok By (${activeYear})</button>`;
+    }).join("") + `<button class="btn-primary" onclick="addBlock('lof')">+ Voeg Nuwe Loflengte-blok By (${escapeHTML(activeYear)})</button>`;
   }
 
   else if (activeTab === "weer") {
@@ -1782,7 +1858,7 @@ function render() {
     area.innerHTML = `
       <div class="card">
         <div class="card-header">
-          <h2>Weerdata — Seisoen ${activeYear}</h2>
+          <h2>Weerdata — Seisoen ${escapeHTML(activeYear)}</h2>
           <div class="toolbar" style="margin:0">
             <button class="btn-outline" onclick="addWeatherRow()">+ Voeg Weer-parameter By</button>
             <button class="btn-outline" onclick="addWeatherDate()">+ Voeg Datum By</button>
@@ -1793,16 +1869,16 @@ function render() {
             <thead>
               <tr>
                 <th>Parameter</th>
-                ${w.dates.map((d, cIdx) => `<th><input value="${d}" onchange="updateWeatherDate(${cIdx}, this.value)"></th>`).join("")}
+                ${w.dates.map((d, cIdx) => `<th><input value="${escapeHTML(d)}" onchange="updateWeatherDate(${cIdx}, this.value)"></th>`).join("")}
                 <th></th>
               </tr>
             </thead>
             <tbody>
               ${w.rows.map((r, rIdx) => `
                 <tr>
-                  <td><input style="text-align:left;font-weight:600" value="${r.label}" onchange="updateWeatherLabel(${rIdx}, this.value)"></td>
+                  <td><input style="text-align:left;font-weight:600" value="${escapeHTML(r.label)}" onchange="updateWeatherLabel(${rIdx}, this.value)"></td>
                   ${w.dates.map((_, cIdx) => `
-                    <td><input value="${r.vals[cIdx] ?? ''}" placeholder="-" onchange="updateWeatherCell(${rIdx}, ${cIdx}, this.value)"></td>
+                    <td><input value="${escapeHTML(r.vals[cIdx] ?? '')}" placeholder="-" onchange="updateWeatherCell(${rIdx}, ${cIdx}, this.value)"></td>
                   `).join("")}
                   <td><button class="btn-danger" onclick="removeWeatherRow(${rIdx})">✕</button></td>
                 </tr>
@@ -1811,7 +1887,7 @@ function render() {
           </table>
         </div>
         <div class="graph-box">
-          <div class="graph-title"><span>📈 Weerdata Lyngrafiek — Seisoen ${activeYear}</span></div>
+          <div class="graph-title"><span>📈 Weerdata Lyngrafiek — Seisoen ${escapeHTML(activeYear)}</span></div>
           <div id="weerControls_main" class="graph-controls"></div>
           <canvas id="weerGraph_main" class="line-graph"></canvas>
           <div id="weerLegend_main" class="graph-legend"></div>
@@ -1824,7 +1900,7 @@ function render() {
     area.innerHTML = `
       <div class="card">
         <div class="card-header">
-          <h2>Stand Toetse (${activeYear})</h2>
+          <h2>Stand Toetse (${escapeHTML(activeYear)})</h2>
           <button class="btn-outline" onclick="addStandRow()">+ Voeg Stand-toets By</button>
         </div>
         <div class="table-wrap">
@@ -1833,13 +1909,13 @@ function render() {
             <tbody>
               ${ex.stand.map((s, i) => `
                 <tr>
-                  <td><input value="${s.land}" onchange="appData[activeYear].ekstra.stand[${i}].land=this.value; saveState();"></td>
-                  <td><input type="number" value="${s.toets}" onchange="appData[activeYear].ekstra.stand[${i}].toets=+this.value; saveState();"></td>
-                  <td><input type="number" value="${s.uit}" onchange="appData[activeYear].ekstra.stand[${i}].uit=+this.value; saveState(); render();"></td>
-                  <td><input type="number" value="${s.getal}" onchange="appData[activeYear].ekstra.stand[${i}].getal=+this.value; saveState(); render();"></td>
+                  <td><input value="${escapeHTML(s.land)}" onchange="appData[activeYear].ekstra.stand[${i}].land=this.value; saveState();"></td>
+                  <td><input type="number" value="${escapeHTML(s.toets)}" onchange="appData[activeYear].ekstra.stand[${i}].toets=+this.value; saveState();"></td>
+                  <td><input type="number" value="${escapeHTML(s.uit)}" onchange="appData[activeYear].ekstra.stand[${i}].uit=+this.value; saveState(); render();"></td>
+                  <td><input type="number" value="${escapeHTML(s.getal)}" onchange="appData[activeYear].ekstra.stand[${i}].getal=+this.value; saveState(); render();"></td>
                   <td class="calc-cell">${s.uit ? ((s.getal / s.uit) * 100).toFixed(1) + '%' : '-'}</td>
                   <td><button class="btn-danger" onclick="appData[activeYear].ekstra.stand.splice(${i},1); saveState(); render();">✕</button></td>
-                </tr>`).join("") || `<tr><td colspan="6" style="text-align:center;color:var(--muted)">Geen stand-data vir ${activeYear} nie.</td></tr>`}
+                </tr>`).join("") || `<tr><td colspan="6" style="text-align:center;color:var(--muted)">Geen stand-data vir ${escapeHTML(activeYear)} nie.</td></tr>`}
             </tbody>
           </table>
         </div>
@@ -1847,7 +1923,7 @@ function render() {
 
       <div class="card">
         <div class="card-header">
-          <h2>Medium Uie Gewigte in gram (50–70mm) — (${activeYear})</h2>
+          <h2>Medium Uie Gewigte in gram (50–70mm) — (${escapeHTML(activeYear)})</h2>
           <button class="btn-outline" onclick="addGewigRow()">+ Voeg Monster By</button>
         </div>
         <div class="table-wrap">
@@ -1856,13 +1932,13 @@ function render() {
             <tbody>
               ${ex.gewigte.map((g, i) => `
                 <tr>
-                  <td>${g.nr}</td>
-                  <td><input value="${g.l1_aan}" onchange="appData[activeYear].ekstra.gewigte[${i}].l1_aan=this.value; saveState();"></td>
-                  <td><input value="${g.l2_aan}" onchange="appData[activeYear].ekstra.gewigte[${i}].l2_aan=this.value; saveState();"></td>
-                  <td><input value="${g.l1_af}" onchange="appData[activeYear].ekstra.gewigte[${i}].l1_af=this.value; saveState();"></td>
-                  <td><input value="${g.l2_af}" onchange="appData[activeYear].ekstra.gewigte[${i}].l2_af=this.value; saveState();"></td>
+                  <td>${escapeHTML(g.nr)}</td>
+                  <td><input value="${escapeHTML(g.l1_aan)}" onchange="appData[activeYear].ekstra.gewigte[${i}].l1_aan=this.value; saveState();"></td>
+                  <td><input value="${escapeHTML(g.l2_aan)}" onchange="appData[activeYear].ekstra.gewigte[${i}].l2_aan=this.value; saveState();"></td>
+                  <td><input value="${escapeHTML(g.l1_af)}" onchange="appData[activeYear].ekstra.gewigte[${i}].l1_af=this.value; saveState();"></td>
+                  <td><input value="${escapeHTML(g.l2_af)}" onchange="appData[activeYear].ekstra.gewigte[${i}].l2_af=this.value; saveState();"></td>
                   <td><button class="btn-danger" onclick="appData[activeYear].ekstra.gewigte.splice(${i},1); saveState(); render();">✕</button></td>
-                </tr>`).join("") || `<tr><td colspan="6" style="text-align:center;color:var(--muted)">Geen gewig-data vir ${activeYear} nie.</td></tr>`}
+                </tr>`).join("") || `<tr><td colspan="6" style="text-align:center;color:var(--muted)">Geen gewig-data vir ${escapeHTML(activeYear)} nie.</td></tr>`}
             </tbody>
           </table>
         </div>
@@ -1870,7 +1946,7 @@ function render() {
 
       <div class="card">
         <div class="card-header">
-          <h2>Daaglikse Watergebruik (${activeYear})</h2>
+          <h2>Daaglikse Watergebruik (${escapeHTML(activeYear)})</h2>
           <button class="btn-outline" onclick="addWaterRow()">+ Voeg Dag By</button>
         </div>
         <div class="table-wrap">
@@ -1879,16 +1955,16 @@ function render() {
             <tbody>
               ${ex.water.map((w, i) => `
                 <tr>
-                  <td><input value="${w.datum}" onchange="appData[activeYear].ekstra.water[${i}].datum=this.value; saveState(); renderAllVisibleGraphs();"></td>
-                  <td><input value="${w.val}" onchange="appData[activeYear].ekstra.water[${i}].val=this.value; saveState(); renderAllVisibleGraphs();"></td>
+                  <td><input value="${escapeHTML(w.datum)}" onchange="appData[activeYear].ekstra.water[${i}].datum=this.value; saveState(); renderAllVisibleGraphs();"></td>
+                  <td><input value="${escapeHTML(w.val)}" onchange="appData[activeYear].ekstra.water[${i}].val=this.value; saveState(); renderAllVisibleGraphs();"></td>
                   <td><button class="btn-danger" onclick="appData[activeYear].ekstra.water.splice(${i},1); saveState(); render();">✕</button></td>
-                </tr>`).join("") || `<tr><td colspan="3" style="text-align:center;color:var(--muted)">Geen water-data vir ${activeYear} nie.</td></tr>`}
+                </tr>`).join("") || `<tr><td colspan="3" style="text-align:center;color:var(--muted)">Geen water-data vir ${escapeHTML(activeYear)} nie.</td></tr>`}
             </tbody>
           </table>
         </div>
         ${ex.water.length ? `
           <div class="graph-box">
-            <div class="graph-title"><span>📈 Daaglikse Watergebruik Lyngrafiek (${activeYear})</span></div>
+            <div class="graph-title"><span>📈 Daaglikse Watergebruik Lyngrafiek (${escapeHTML(activeYear)})</span></div>
             <div id="waterControls" class="graph-controls"></div>
             <canvas id="waterGraph" class="line-graph"></canvas>
             <div id="waterLegend" class="graph-legend"></div>
@@ -1897,7 +1973,7 @@ function render() {
 
       <div class="card">
         <div class="card-header">
-          <h2>Vrot Lof & Saadkop per m³ (${activeYear})</h2>
+          <h2>Vrot Lof & Saadkop per m³ (${escapeHTML(activeYear)})</h2>
           <button class="btn-outline" onclick="addVrotRow()">+ Voeg Monster By</button>
         </div>
         <div class="table-wrap">
@@ -1906,17 +1982,17 @@ function render() {
             <tbody>
               ${ex.vrot.map((v, i) => `
                 <tr>
-                  <td>${v.monster}</td>
-                  <td><input value="${v.bruin}" onchange="appData[activeYear].ekstra.vrot[${i}].bruin=this.value; saveState(); renderAllVisibleGraphs();"></td>
-                  <td><input value="${v.saadkop}" onchange="appData[activeYear].ekstra.vrot[${i}].saadkop=this.value; saveState(); renderAllVisibleGraphs();"></td>
+                  <td>${escapeHTML(v.monster)}</td>
+                  <td><input value="${escapeHTML(v.bruin)}" onchange="appData[activeYear].ekstra.vrot[${i}].bruin=this.value; saveState(); renderAllVisibleGraphs();"></td>
+                  <td><input value="${escapeHTML(v.saadkop)}" onchange="appData[activeYear].ekstra.vrot[${i}].saadkop=this.value; saveState(); renderAllVisibleGraphs();"></td>
                   <td><button class="btn-danger" onclick="appData[activeYear].ekstra.vrot.splice(${i},1); saveState(); render();">✕</button></td>
-                </tr>`).join("") || `<tr><td colspan="4" style="text-align:center;color:var(--muted)">Geen vrot/saadkop-data vir ${activeYear} nie.</td></tr>`}
+                </tr>`).join("") || `<tr><td colspan="4" style="text-align:center;color:var(--muted)">Geen vrot/saadkop-data vir ${escapeHTML(activeYear)} nie.</td></tr>`}
             </tbody>
           </table>
         </div>
         ${ex.vrot.length ? `
           <div class="graph-box">
-            <div class="graph-title"><span>📈 Vrot Lof & Saadkop Lyngrafiek (${activeYear})</span></div>
+            <div class="graph-title"><span>📈 Vrot Lof & Saadkop Lyngrafiek (${escapeHTML(activeYear)})</span></div>
             <div id="vrotControls" class="graph-controls"></div>
             <canvas id="vrotGraph" class="line-graph"></canvas>
             <div id="vrotLegend" class="graph-legend"></div>
@@ -1948,7 +2024,7 @@ function render() {
           <div class="field-group">
             <label>1. Kies Seisoen (Jaar):</label>
             <select onchange="customGraphState.year=this.value; customGraphState.blockIdx=0; customGraphState.selectedDates=null; graphSelectionState.delete('customGraphCanvas'); render();">
-              ${years.map(y => `<option value="${y}" ${y === customGraphState.year ? "selected" : ""}>Seisoen ${y}</option>`).join("")}
+              ${years.map(y => `<option value="${escapeHTML(y)}" ${y === customGraphState.year ? "selected" : ""}>Seisoen ${escapeHTML(y)}</option>`).join("")}
             </select>
           </div>
 
@@ -1963,7 +2039,7 @@ function render() {
             <label>3. Kies Blok / Land:</label>
             <select ${ds.blocks.length <= 1 ? "disabled" : ""} onchange="customGraphState.blockIdx=+this.value; customGraphState.selectedDates=null; graphSelectionState.delete('customGraphCanvas'); render();">
               ${ds.blocks.length
-                ? ds.blocks.map(b => `<option value="${b.idx}" ${b.idx === customGraphState.blockIdx ? "selected" : ""}>${b.name}</option>`).join("")
+                ? ds.blocks.map(b => `<option value="${b.idx}" ${b.idx === customGraphState.blockIdx ? "selected" : ""}>${escapeHTML(b.name)}</option>`).join("")
                 : `<option>Geen blokke in hierdie afdeling nie</option>`}
             </select>
           </div>
@@ -1971,7 +2047,7 @@ function render() {
 
         <div class="graph-box" style="margin-top:8px">
           <div class="graph-title">
-            <span>Pasgemaakte Lyngrafiek — Seisoen ${customGraphState.year}</span>
+            <span>Pasgemaakte Lyngrafiek — Seisoen ${escapeHTML(customGraphState.year)}</span>
           </div>
           <div id="customSeriesControls" class="graph-controls"></div>
           <div id="customDateControls" class="graph-controls"></div>
@@ -2155,15 +2231,9 @@ function importJSON(input) {
       if (!Array.isArray(yr.uieloop)) yr.uieloop = [];
       ["stand", "gewigte", "water", "vrot"].forEach(k => { if (!Array.isArray(yr.ekstra[k])) yr.ekstra[k] = []; });
     });
-    appData = data;
-    const sorted = years.slice().sort();
-    activeYear = sorted[sorted.length - 1];
-    customGraphState.year = activeYear;
-    customGraphState.blockIdx = 0;
-    customGraphState.selectedDates = null;
-    graphSelectionState.clear();
+    activeYear = years.sort().at(-1);
+    replaceMeasurements(data);
     saveState();
-    render();
   };
   reader.readAsText(file);
 }
@@ -2264,4 +2334,5 @@ if (navigator.storage && navigator.storage.persist) {
 }
 </script>
 
+<script type="module" src="/workspace-sync.js" data-replaces="app-sync.js sync-config.js"></script>
 </body></html>

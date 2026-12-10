@@ -1,5 +1,11 @@
 [build]
+  command = "npm run bundle:identity"
   publish = "public"
+
+[[headers]]
+  for = "/identity-client.js"
+  [headers.values]
+    Cache-Control = "no-cache"
 
 [[headers]]
   for = "/sw.js"
