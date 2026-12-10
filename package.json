@@ -1,0 +1,18 @@
+{
+  "name": "de-keur-uie",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "bundle:identity": "esbuild src/identity-client.js --bundle --format=esm --minify --outfile=public/identity-client.js"
+  },
+  "dependencies": {
+    "@netlify/database": "2.0.4",
+    "@netlify/identity": "2.0.1",
+    "drizzle-orm": "1.0.0-beta.22"
+  },
+  "devDependencies": {
+    "@netlify/functions": "^5.1.2",
+    "drizzle-kit": "1.0.0-beta.22",
+    "esbuild": "0.28.2"
+  }
+}
